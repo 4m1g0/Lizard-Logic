@@ -1,0 +1,28 @@
+[project]
+name = "web-logic"
+version = "0.2.0"
+description = "Logic analyzer in the browser for the 8-channel Saleae Logic and compatible ones, with the protocol decoders of sigrok"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE", "NOTICE.md"]
+requires-python = ">=3.10"
+dependencies = ["numpy", "aiohttp", "libusb1"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+weblogic = "weblogic.cli:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["weblogic*"]
+
+[tool.setuptools.package-data]
+"*" = ["static/*", "firmware/*", "decoders/**/*"]
+[tool.pytest.ini_options]
+addopts = "-p no:asyncio -p no:aiohttp"
+testpaths = ["tests"]

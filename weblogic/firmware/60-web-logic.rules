@@ -1,0 +1,12 @@
+# Lets the user who is logged in use the logic analyzers supported by web-logic.
+#   sudo cp 60-web-logic.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+ACTION=="remove", GOTO="web_logic_end"
+SUBSYSTEM!="usb", GOTO="web_logic_end"
+# Saleae Logic and compatible ones
+ATTR{idVendor}=="0925", ATTR{idProduct}=="3881", TAG+="uaccess"
+# Cypress FX2 without EEPROM
+ATTR{idVendor}=="04b4", ATTR{idProduct}=="8613", TAG+="uaccess"
+# sigrok FX2 (8 and 16 channels)
+ATTR{idVendor}=="1d50", ATTR{idProduct}=="608c", TAG+="uaccess"
+ATTR{idVendor}=="1d50", ATTR{idProduct}=="608d", TAG+="uaccess"
+LABEL="web_logic_end"

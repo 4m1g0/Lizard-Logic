@@ -1,0 +1,230 @@
+import {$, h, act, cmd, toast, fmtT, fmtHz, fmtN, fmtSize, fmtLength, parseLength, menu, item, closeMenu, dialog} from './util.js';
+import {View} from './view.js';
+import {Panels} from './panels.js';
+import {Compare, triggerDialog, detectDialog, mcpDialog} from './extras.js';
+
+class App {
+  constructor() {
+    this.state = null; this.cat = {}; this.sid = localStorage.wlSid; this.pending = null;
+  }
+  get s() { return this.state?.sessions.find(s => s.id === this.sid) || null; }
+  get dev() { return this.state.devices.find(d => d.id === this.s?.setup.device); }
+
+  async start() {
+    const c = await fetch('api/decoders').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    this.cat = Object.fromEntries(c.decoders.map(d => [d.id, d]));
+    this.cmp = new Compare(this);
+    this.view = new View(this);
+    this.panels = new Panels(this);
+    this.controls();
+    this.connect();
+  }
+  connect() {
+    const ws = new WebSocket(new URL('api/ws', location.href).href.replace(/^http/, 'ws'));
+    ws.onmessage = e => { $('offline').hidden = true; this.onState(JSON.parse(e.data)); };
+    ws.onclose = () => { $('offline').hidden = false; setTimeout(() => this.connect(), 1000); };
+  }
+
+  onState(st) {
+    const old = this.s;
+    this.state = st;
+    if (!this.s) this.sid = st.sessions.at(-1).id;
+    if (this.want && st.sessions.some(s => s.id === this.want)) { this.sid = this.want; this.want = null; }
+    const s = this.s;
+    if (this.pending?.sid === s.id) s.ui = {...s.ui, ...this.pending.ui};          // changes of this page that the server does not have yet
+    if (old?.id !== s.id || old?.cap?.id !== s.cap?.id) { localStorage.wlSid = s.id; this.view.hideTip(); this.view.mark = null; }
+    if (old && old.id === s.id && old.cap?.id !== s.cap?.id && s.cap && !s.setup.loop) this.view.v.mode = 'fit';
+    this.render();
+  }
+  render() {
+    const s = this.s;
+    this.tabs(); this.bar();
+    this.view.follow(); this.view.layout();
+    this.panels.refresh();
+    const c = s.cap, n = $('note'), msg = c?.message || this.dev?.problem || '';
+    n.hidden = !msg; if (n.textContent !== msg) n.textContent = msg;
+    const b = $('blank'), t = s.busy ? [s.busy, ''] : c?.state === 'waiting' ? ['Waiting for the trigger', s.waits + ` · ${fmtT(c.seen / (c.rate || 1), 0.1)} watched`]
+      : c?.state === 'starting' ? ['Preparing the analyzer…', ''] : !c?.count && !s.running ? ['Ready to capture', 'Press Run (or Space), or drop a .sr, .vcd or .csv file here.'] : null;
+    b.hidden = !t;
+    const sig = JSON.stringify(t);
+    if (t && b.sig !== sig) { b.sig = sig; b.replaceChildren(h('b', {}, t[0]), t[1]); }
+    $('stCap').textContent = c?.count ? `${fmtN(c.count)} samples · ${c.rate ? `${fmtT(c.count / c.rate)} at ${fmtHz(c.rate)}` : 'unknown rate'} · ${fmtSize(c.count * c.unit)}` + (s.running ? ' · capturing' : '') : '';
+    this.showZoom();
+  }
+  showZoom() { const v = this.view.v; $('stZoom').textContent = this.view.cap?.count ? `${this.view.span(v.spp * this.view.w)} in view` : ''; }
+  showPos(s) { $('stPos').textContent = s == null || !this.view.cap?.count ? '' : this.view.time(s, this.view.v.spp / (this.view.rate || 1)); }
+
+  tabs() {
+    const sig = JSON.stringify([this.sid, this.state.sessions.map(s => [s.id, s.name, s.running, s.mcp])]);
+    if (sig === this.tabSig) return;
+    this.tabSig = sig;
+    $('tabs').replaceChildren(...this.state.sessions.map(s => h('div', {class: 'tab' + (s.id === this.sid ? ' sel' : ''), onclick: () => this.go(s.id)}, s.running && h('span', {class: 'rec', title: 'Capturing'}), s.mcp && h('span', {title: 'Made by an assistant'}, '🤖'),
+      h('button', {class: 'name', title: s.id === this.sid ? 'Double click to rename' : s.name, ondblclick: e => this.rename(e.currentTarget, s)}, s.name),
+      h('button', {class: 'x', title: 'Close', 'aria-label': `Close ${s.name}`, onclick: e => { e.stopPropagation(); this.close(s); }}, '✕'))));
+  }
+  go(id) { if (id === this.sid || !this.state.sessions.some(s => s.id === id)) return; this.sid = localStorage.wlSid = id; this.view.hideTip(); this.view.mark = null; this.render(); }
+  rename(at, s) {
+    const i = h('input', {value: s.name, 'aria-label': 'Name', onkeydown: e => { if (e.key === 'Enter') closeMenu(); }, onchange: e => act('rename', {sid: s.id, name: e.target.value})});
+    if (menu(at, h('div', {class: 'pop'}, i))) i.select();
+  }
+  close(s) {
+    const go = async () => { const r = await act('close', {sid: s.id}); if (r && s.id === this.sid) this.go(r.sid); };
+    if (s.saved || !s.cap?.count) { go(); return; }
+    const d = dialog(h('h2', {}, `Close “${s.name}”?`), h('p', {class: 'muted'}, 'This capture has not been saved and will be lost.'),
+      h('div', {class: 'row'}, h('span', {class: 'grow'}), h('button', {class: 'btn', onclick: () => d.close()}, 'Keep it'), h('button', {class: 'btn bad', onclick: () => { d.close(); go(); }}, 'Close without saving')));
+  }
+
+  bar() {
+    const s = this.s, d = this.dev, set = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; }, run = $('run');
+    run.textContent = s.running ? 'Stop' : 'Run'; run.classList.toggle('on', s.running);
+    run.disabled = !s.running && (!d || !!d.problem || !!s.busy);
+    $('loop').setAttribute('aria-pressed', String(!!(s.running ? s.setup.loop : this.loop)));
+    const ds = JSON.stringify([this.state.devices.map(x => [x.id, x.name]), s.setup.device]);
+    if (ds !== this.devSig) {
+      this.devSig = ds;
+      $('device').replaceChildren(...this.state.devices.map(x => h('option', {value: x.id}, x.name)), ...(d ? [] : [h('option', {value: s.setup.device}, s.setup.device && s.setup.device !== 'demo' ? 'Not connected' : 'No analyzer found')]));
+      $('device').value = s.setup.device;
+    }
+    const rs = (d?.rates || [s.setup.rate]).join() + s.setup.rate;
+    if (rs !== this.rateSig) { this.rateSig = rs; $('rate').replaceChildren(...(d?.rates.length ? d.rates : [s.setup.rate]).map(r => h('option', {value: String(r)}, fmtHz(r).replace('Hz', 'S/s')))); $('rate').value = String(s.setup.rate); }
+    set('length', fmtLength(s.setup.limit, s.setup.rate));
+    $('length').title = `How long to capture: a time (10 ms, 2 s), a number of samples (5M) or “until stopped”` + (s.setup.limit ? `. Now ${fmtN(s.setup.limit)} samples, ${fmtSize(s.setup.limit)} on disk` : `. It takes ${fmtSize(s.setup.rate * 60)} of disk per minute`);
+    set('pre', Math.round(s.setup.pre * 100));
+    $('pre').disabled = !s.waits;
+    $('trigger').textContent = s.setup.trigger ? s.waits : 'Trigger' + (s.waits ? ': ' + s.waits : '');
+    $('trigger').title = (s.waits ? `Now: ${s.waits}\n` : '') + 'What to wait for: edges, the width of a pulse, or something in a UART, I²C or SPI transfer (W)';
+    $('trigger').classList.toggle('on', !!s.waits);
+    $('detect').disabled = !s.cap?.count;
+    for (const x of ['device', 'rate', 'length', 'trigger']) $(x).disabled = s.running;
+    $('save').disabled = !s.cap?.count || s.running;
+    $('cursors').setAttribute('aria-pressed', String(!!s.ui.cursors));
+    const off = s.channels.filter(c => !c.on), hs = off.map(c => c.i + c.name).join();
+    if (hs !== this.offSig) { this.offSig = hs; $('chHidden').replaceChildren(...(off.length ? [h('button', {class: 'btn', onclick: e => menu(e.currentTarget, item('Show all', () => off.forEach(c => act('channel', {sid: s.id, i: c.i, on: true}))), off.map(c => item(c.name, () => act('channel', {sid: s.id, i: c.i, on: true}), {m: 'D' + c.i})))}, `${off.length} hidden ▾`)] : [])); }
+  }
+
+  /** What only the page knows (order, cursors, markers) is kept by the server too, so that it survives a reload. */
+  ui(o) {
+    const s = this.s;
+    Object.assign(s.ui, o);
+    if (this.pending && this.pending.sid !== s.id) this.flush();
+    this.pending = {sid: s.id, ui: {...this.pending?.ui, ...o}};
+    clearTimeout(this.uiT); this.uiT = setTimeout(() => this.flush(), 250);
+    this.bar(); this.panels.refresh(); this.view.redraw();
+  }
+  async flush() {
+    const p = this.pending, s = this.state.sessions.find(s => s.id === p?.sid);
+    if (!s) { this.pending = null; return; }
+    await act('ui', {sid: p.sid, ui: s.ui});
+    if (this.pending === p) this.pending = null;
+  }
+  editDecoder(id) {
+    $('panel').hidden = false; $('side').setAttribute('aria-pressed', 'true');
+    this.panels.hot = id; this.panels.select('dec');
+    setTimeout(() => document.querySelector(`[data-d="${id}"]`)?.scrollIntoView({block: 'nearest'}), 60);
+  }
+
+  async run() {
+    const s = this.s;
+    if (s.running) { act('stop', {sid: s.id}); return; }
+    if ($('run').disabled) return;
+    if (document.activeElement === $('length')) $('length').blur();
+    const go = () => act('run', {sid: s.id, loop: !!this.loop});
+    // a new capture takes the place of the one before; a file that was opened, or an unsaved capture with markers, is kept
+    if (s.cap?.count && (s.ui.markers || []).length && !s.saved) {
+      const d = dialog(h('h2', {}, 'Replace this capture?'), h('p', {class: 'muted'}, 'It has markers and has not been saved.'),
+        h('div', {class: 'row'}, h('span', {class: 'grow'}), h('button', {class: 'btn', onclick: () => d.close()}, 'Cancel'), h('button', {class: 'btn', onclick: () => { d.close(); go(); }}, 'Replace'),
+          h('button', {class: 'btn pri', onclick: async () => { d.close(); const r = await act('new', {}); if (r) { this.want = r.sid; this.go(r.sid); act('run', {sid: r.sid, loop: !!this.loop}); } }}, 'Capture in a new tab')));
+      return;
+    }
+    go();
+  }
+
+  controls() {
+    const setup = o => act('setup', {sid: this.s.id, setup: o});
+    $('run').onclick = () => this.run();
+    $('loop').onclick = () => { this.loop = !(this.s.running ? this.s.setup.loop : this.loop); if (this.s.running && !this.loop) act('stop', {sid: this.s.id}); this.bar(); };
+    $('device').onchange = e => setup({device: e.target.value});
+    $('rate').onchange = e => { const s = this.s.setup, r = +e.target.value; setup({rate: r, limit: s.limit ? Math.max(1, Math.round(s.limit / s.rate * r)) : 0}); };        // the length in time is what stays
+    $('length').onchange = e => { const n = parseLength(e.target.value, this.s.setup.rate); if (n == null) { toast('Write a time (10 ms, 2 s), a number of samples (5M) or “until stopped”.'); e.target.value = fmtLength(this.s.setup.limit, this.s.setup.rate); } else setup({limit: n}); };
+    $('length').onfocus = e => e.target.select();
+    $('length').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+    $('pre').onchange = e => setup({pre: (+e.target.value || 0) / 100});
+    $('newTab').onclick = async () => { const r = await act('new', {}); if (r) { this.want = r.sid; this.go(r.sid); } };
+    $('open').onclick = () => $('file').click();
+    $('file').onchange = e => { const f = [...e.target.files]; e.target.value = ''; f.forEach(x => this.openFile(x)); };
+    $('save').onclick = e => this.saveMenu(e.currentTarget);
+    $('addDec').onclick = () => this.panels.add();
+    $('cursors').onclick = () => this.view.toggleCursors();
+    $('zoomIn').onclick = () => this.view.zoom(0.5); $('zoomOut').onclick = () => this.view.zoom(2); $('fit').onclick = () => this.view.fit();
+    $('side').onclick = () => { const p = $('panel'); p.hidden = !p.hidden; localStorage.wlPanel = p.hidden ? '' : '1'; $('side').setAttribute('aria-pressed', String(!p.hidden)); this.panels.sig = ''; this.panels.refresh(); };
+    if (localStorage.wlPanel === '' || innerWidth < 900) { $('panel').hidden = true; $('side').setAttribute('aria-pressed', 'false'); }
+    if (+localStorage.wlWidth) $('panel').style.width = localStorage.wlWidth + 'px';
+    $('grip').onpointerdown = e => {
+      e.preventDefault(); const g = e.currentTarget, x0 = e.clientX, w0 = $('panel').offsetWidth;
+      g.setPointerCapture(e.pointerId);
+      g.onpointermove = ev => { $('panel').style.width = w0 + x0 - ev.clientX + 'px'; };
+      g.onpointerup = () => { g.onpointermove = g.onpointerup = null; localStorage.wlWidth = $('panel').offsetWidth; };
+    };
+    $('help').onclick = () => this.help();
+    $('trigger').onclick = () => triggerDialog(this);
+    $('detect').onclick = () => detectDialog(this);
+    $('robot').onclick = () => mcpDialog();
+    document.body.append(h('datalist', {id: 'bauds'}, [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600, 1000000].map(x => h('option', {value: String(x)}))));
+    let depth = 0;
+    addEventListener('dragenter', e => { if (e.dataTransfer?.types.includes('Files')) { depth++; document.body.classList.add('drop'); } });
+    addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; document.body.classList.remove('drop'); } });
+    addEventListener('dragover', e => e.preventDefault());
+    addEventListener('drop', e => { e.preventDefault(); depth = 0; document.body.classList.remove('drop'); [...e.dataTransfer.files].forEach(f => this.openFile(f)); });
+    addEventListener('keydown', e => this.key(e));
+    addEventListener('pagehide', () => { if (this.pending) { const s = this.state.sessions.find(s => s.id === this.pending.sid); if (s) navigator.sendBeacon('api/cmd', JSON.stringify({op: 'ui', sid: s.id, ui: s.ui})); } });
+  }
+
+  key(e) {
+    if (!this.s || document.querySelector('dialog')) return;
+    const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), v = this.view;
+    if (c && k === 'o') { e.preventDefault(); $('file').click(); return; }
+    if (c && k === 's') { e.preventDefault(); if (!$('save').disabled) this.save('sr'); return; }
+    if (c || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.target.closest?.('.menu')) return;
+    const f = {' ': () => this.run(), f: () => v.fit(), '+': () => v.zoom(0.5), '=': () => v.zoom(0.5), '-': () => v.zoom(2), arrowleft: () => v.pan(-v.w / 8), arrowright: () => v.pan(v.w / 8),
+      home: () => { v.v.off = 0; v.v.mode = 'free'; v.moved(); }, end: () => { v.v.mode = 'end'; v.follow(); v.moved(); }, c: () => v.toggleCursors(), d: () => this.panels.add(), a: () => detectDialog(this), w: () => { if (!$('trigger').disabled) triggerDialog(this); },
+      m: async () => { if (v.mouse && v.cap?.count) v.addMarker(await v.snap(v.at(v.mouse[0]), v.mouse[1])); }, n: () => v.jump(1), p: () => v.jump(-1),
+      t: () => { if (v.cap?.trigger != null) { v.v.off = v.cap.trigger - v.w / 2 * v.v.spp; v.v.mode = 'free'; v.moved(); } }, '?': () => this.help()}[k];
+    if (f && !(k === ' ' && e.target.tagName === 'BUTTON' && e.target.id !== 'run')) { e.preventDefault(); f(); }
+  }
+  help() {
+    const k = (...x) => h('span', {}, x.flatMap(t => [h('kbd', {}, t), ' ']));
+    dialog(h('h2', {}, 'Keyboard and mouse'), h('div', {class: 'keys'}, [[k('Wheel'), 'Zoom where the mouse is'], [k('Drag'), 'Move'], [k('Shift', 'Wheel'), 'Move sideways'], [k('Alt', 'Wheel'), 'Move up and down (or the wheel over the names)'],
+      [k('Shift', 'Drag'), 'Measure between two edges'], [k('Double click'), 'Leave a marker'], [k('Space'), 'Run / stop'], [k('F'), 'See the whole capture'], [k('+', '−', '←', '→'), 'Zoom and move'],
+      [k('N', 'P'), 'Next / previous edge of the channel under the mouse'], [k('T'), 'Go to the trigger'], [k('Home', 'End'), 'Beginning / end (End follows a capture in progress)'], [k('C'), 'Cursors'], [k('M'), 'Marker under the mouse'],
+      [k('D'), 'Add a decoder'], [k('A'), 'Find out which protocols there are'], [k('W'), 'What to wait for (trigger)'], [k('Ctrl', 'O'), 'Open'], [k('Ctrl', 'S'), 'Save']].flat().map(x => typeof x === 'string' ? h('span', {}, x) : x)), h('p', {class: 'muted'}, 'The mouse over a signal shows the width, period, frequency and duty cycle of that pulse.'));
+  }
+
+  save(fmt, extra = '') { location.href = `api/s/${this.s.id}/save?cap=${this.s.cap.id}&fmt=${fmt}${extra}`; }
+  saveMenu(at) {
+    const c = this.s.ui.cursors, range = h('input', {type: 'checkbox'}), go = (f, x = '') => () => { const [a, b] = c ? [...c].sort((p, q) => p - q) : []; this.save(f, x + (range.checked ? `&a=${a}&b=${b}` : '')); };
+    menu(at, c && h('label', {class: 'ck'}, range, 'Only what is between the cursors'),
+      item('sigrok session', go('sr'), {m: '.sr'}), item('VCD, for simulators and GTKWave', go('vcd'), {m: '.vcd'}), item('CSV, one line per change', go('csv'), {m: '.csv'}),
+      item('CSV, every sample', go('csv', '&all=1'), {m: '.csv'}), item('Raw samples', go('bin'), {m: '.bin'}));
+  }
+  openFile(f, more = '') {
+    if (!more && /\.(bin|raw|dat)$/i.test(f.name)) { this.askRate(f, true); return; }
+    toast(`Opening ${f.name}…`, true);
+    fetch(`api/open?name=${encodeURIComponent(f.name)}&sid=${this.s.id}${more}`, {method: 'POST', body: f}).then(async r => {
+      const d = await r.json();
+      if (r.ok) { this.want = d.sid; if (this.state.sessions.some(s => s.id === d.sid)) { this.want = null; this.go(d.sid); } }
+      else if (/sample rate/.test(d.error) && !more) this.askRate(f, false);
+      else toast(`${f.name}: ${d.error}`);
+    }).catch(e => toast(`${f.name}: ${e.message}`));
+  }
+  askRate(f, raw) {
+    const rate = h('input', {value: '1M', 'aria-label': 'Sample rate'}), ch = h('select', {'aria-label': 'Channels'}, [8, 16, 32].map(n => h('option', {}, String(n))));
+    const go = () => { d.close(); this.openFile(f, `&rate=${encodeURIComponent(rate.value)}` + (raw ? `&channels=${ch.value}` : '')); };
+    const d = dialog(h('h2', {}, `Open ${f.name}`), h('p', {class: 'muted'}, 'The file does not say how it was sampled.'), h('div', {class: 'form'}, h('label', {}, 'Samples per second (500k, 24M)'), rate, raw && [h('label', {}, 'Channels'), ch]),
+      h('div', {class: 'row'}, h('span', {class: 'grow'}), h('button', {class: 'btn pri', onclick: go}, 'Open')));
+    rate.select(); rate.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+  }
+}
+
+const app = new App();
+window.app = app;                       // handy from the console, and for the tests
+app.start().catch(e => { document.body.append(h('div', {class: 'offline'}, `web-logic could not start: ${e.message}`)); });
