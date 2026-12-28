@@ -22,7 +22,10 @@ export function triggerDialog(app) {
     i2c: {scl: i2.scl ?? byName('scl'), sda: i2.sda ?? byName('sda'), match: 'nack', addr: null, rw: 'any', where: 'start', data: ''},
     spi: {clk: sc.clk ?? byName('clk', 'sck', 'sclk'), data_ch: sc.mosi ?? sc.miso ?? byName('mosi', 'miso'), cs: sc.cs ?? byName('cs', 'ss', 'ncs', 'cs0'), cs_high: so.cs_polarity === 'active-high', mode: 2 * (so.cpol || 0) + (so.cpha || 0), lsb: so.bitorder === 'lsb-first', where: 'start', data: ''},
   };
-  if (now) Object.assign(v[now.type], now);
+  const set = chans.filter(c => c.trig && c.on);
+  // "pins" is the simple case: right away, or one change of one channel; several conditions set beside the names are kept as they are
+  v.pins = {mode: set.length > 1 ? 'keep' : set.length ? 'ch' : 'now', ch: set[0]?.i ?? 0, k: set[0]?.trig || 'r'};
+  if (now) { Object.assign(v[now.type], now); v.pins.mode = null; }
   let type = now?.type || 'pins';
   const body = h('div'), bad = h('div', {class: 'warnt', role: 'alert'});
   const sel = (k, list, more = {}) => h('select', {'aria-label': more.label || k, onchange: e => { v[type][k] = list[+e.target.value][0]; if (more.redraw) { draw(); body.querySelector(`[aria-label="${more.label || k}"]`)?.focus(); } }}, list.map(([x, t], i) => h('option', {value: String(i), selected: x === v[type][k]}, t)));
@@ -33,7 +36,6 @@ export function triggerDialog(app) {
   const row = (t, ...f) => [h('label', {}, t), h('div', {class: 'row'}, f)];
   const bytes = () => row('Bytes', text('data', {placeholder: '9F ?? 20   or   "OK"', title: 'Hexadecimal (?? is any byte), or a text between quotes, with \\r \\n \\x00', 'data-focus': '1'}));
   const kinds = {
-    pins: () => [h('p', {class: 'muted'}, 'The buttons beside the names of the channels say what to wait for: an edge or a level. All of them must be met at once. Without any, the capture starts immediately.')],
     pulse: () => [row('Channel', ch('ch')), row('Pulse', sel('level', [['1', 'High'], ['0', 'Low'], ['e', 'High or low']])),
       row('Width', sel('op', [['shorter', 'shorter than'], ['longer', 'longer than'], ['between', 'between'], ['outside', 'shorter or longer than']], {redraw: true}), v.pulse.op !== 'shorter' && time('min'), v.pulse.op !== 'longer' && time('max')),
       h('p', {class: 'muted wide'}, v.pulse.op === 'longer' ? 'It triggers when that time has passed, although the pulse goes on: it also finds a line that got stuck.' : 'It triggers at the end of the pulse.')],
@@ -46,14 +48,29 @@ export function triggerDialog(app) {
     spi: () => [row('Clock', ch('clk')), row('Data', ch('data_ch')), row('Chip select', ch('cs', 'not connected'), check('cs_high', 'active high')), row('Mode', sel('mode', [[0, '0 (CPOL 0, CPHA 0)'], [1, '1 (CPOL 0, CPHA 1)'], [2, '2 (CPOL 1, CPHA 0)'], [3, '3 (CPOL 1, CPHA 1)']]), check('lsb', 'LSB first')),
       bytes(), row('Where', sel('where', [['start', 'at the start of the transfer'], ['any', 'anywhere in the transfer']])), h('p', {class: 'muted wide'}, 'Without chip select, the bytes are looked for at any bit.')],
   };
-  const tabs = h('div', {class: 'seg', role: 'tablist'}), draw = () => {
-    tabs.replaceChildren(...[['pins', 'Edges and levels'], ['pulse', 'Pulse width'], ['uart', 'UART'], ['i2c', 'I²C'], ['spi', 'SPI']].map(([k, t]) => h('button', {type: 'button', role: 'tab', 'aria-selected': String(k === type), onclick: () => { type = k; bad.textContent = ''; draw(); }}, t)));
-    body.replaceChildren(h('div', {class: type === 'pins' ? '' : 'form big2'}, kinds[type]()));
+  const simple = h('fieldset', {class: 'simple'}), tabs = h('div', {class: 'seg', role: 'tablist'});
+  const pick = m => { v.pins.mode = m; type = 'pins'; bad.textContent = ''; draw(); };
+  const drawSimple = () => {
+    const radio = (m, ...t) => h('label', {class: 'ck'}, h('input', {type: 'radio', name: 'start', value: m, checked: type === 'pins' && v.pins.mode === m, onchange: () => { pick(m); simple.querySelector(`[value="${m}"]`)?.focus(); }}), t);
+    const one = (k, label, list) => h('select', {'aria-label': label, onchange: e => { v.pins[k] = list[+e.target.value][0]; pick('ch'); simple.querySelector(`[aria-label="${label}"]`)?.focus(); }}, list.map(([x, t], i) => h('option', {value: String(i), selected: x === v.pins[k]}, t)));
+    simple.replaceChildren(h('legend', {class: 'muted'}, 'The capture starts'), radio('now', 'Right away'),
+      h('div', {class: 'row'}, radio('ch', 'When channel'), one('ch', 'Channel to wait for', chans.map(c => [c.i, c.name === 'D' + c.i ? c.name : `${c.name} (D${c.i})`])),
+        one('k', 'What it does', [['r', 'goes up (rising edge)'], ['f', 'goes down (falling edge)'], ['e', 'changes'], ['1', 'is high'], ['0', 'is low']])),
+      ...(set.length > 1 ? [radio('keep', `As set beside the names: ${s.waits}`)] : []));
+  };
+  const draw = () => {
+    drawSimple();
+    tabs.replaceChildren(...[['pulse', 'Pulse width'], ['uart', 'UART'], ['i2c', 'I²C'], ['spi', 'SPI']].map(([k, t]) => h('button', {type: 'button', role: 'tab', 'aria-selected': String(k === type), onclick: () => { type = k; bad.textContent = ''; draw(); tabs.querySelector('[aria-selected=true]')?.focus(); }}, t)));
+    body.replaceChildren(...(type === 'pins' ? [] : [h('div', {class: 'form big2'}, kinds[type]())]));
   };
   const save = async e => {
     e?.preventDefault();
     try {
       const t = type === 'pins' ? null : {...v[type], type};
+      if (type === 'pins' && v.pins.mode !== 'keep') {                // the conditions beside the names take the place of everything else
+        for (const c of chans) { const k = v.pins.mode === 'ch' && c.i === v.pins.ch ? v.pins.k : ''; if (c.trig !== k) await post('api/cmd', {op: 'channel', sid: s.id, i: c.i, trig: k}); }
+        if (v.pins.mode === 'ch') await post('api/cmd', {op: 'channel', sid: s.id, i: v.pins.ch, on: true});
+      }
       if (type === 'pulse') for (const k of {shorter: ['max'], longer: ['min']}[t.op] || ['min', 'max']) if (typeof t[k] !== 'number') throw new Error('Write the width with its unit: 500 ns, 20 us, 3 ms.');
       if (type === 'uart') t.baud = +t.baud || 0;
       const r = await post('api/cmd', {op: 'setup', sid: s.id, setup: {trigger: t}});
@@ -61,13 +78,22 @@ export function triggerDialog(app) {
       d.close();
     } catch (x) { bad.textContent = x.message; }
   };
-  const d = dialog(h('h2', {}, 'What to wait for'), tabs, h('form', {onsubmit: save}, body, h('button', {hidden: true})), bad,
+  const d = dialog(h('h2', {}, 'Start when…'), h('p', {class: 'muted'}, 'This is the trigger: the analyzer watches and only records around the moment you choose.'),
+    h('form', {onsubmit: save}, simple, h('details', {open: type !== 'pins'}, h('summary', {}, 'Advanced: a pulse width, or something said over UART, I²C or SPI'), tabs, body), h('button', {hidden: true})), bad,
     h('div', {class: 'row'}, h('span', {class: 'muted grow'}, `Before the trigger: ${Math.round(s.setup.pre * 100)} % of the capture`), h('button', {class: 'btn', onclick: () => d.close()}, 'Cancel'), h('button', {class: 'btn pri', onclick: save}, 'Use it')));
   draw();
-  body.querySelector('[data-focus]')?.focus();
+  (body.querySelector('[data-focus]') || simple.querySelector('input:checked'))?.focus();
 }
 
 // ---------------------------------------------------------------- what is there?
+/** Whether the tab already has the decoder of something that was found. */
+export const hasFound = (s, f) => s.decoders.some(x => JSON.stringify([x.stack[0].id, Object.entries(x.stack[0].channels).sort()]) === JSON.stringify([f.stack[0].id, Object.entries(f.stack[0].channels).sort()]));
+/** Adds it, and names the channels that have no name yet after what they carry. */
+export async function addFound(s, f) {
+  const q = await act('decoder', {sid: s.id, decoder: {stack: f.stack}});
+  for (const [k, i] of Object.entries(f.channels)) if (q && s.channels[i].name === 'D' + i && k !== 'data') await act('channel', {sid: s.id, i, name: k === 'can_rx' ? 'CAN' : k === 'owr' ? '1-Wire' : k.toUpperCase()});
+  return q;
+}
 export async function detectDialog(app) {
   const s = app.s;
   if (!s.cap?.count) { toast('Capture something first.'); return; }
@@ -75,12 +101,7 @@ export async function detectDialog(app) {
   const d = dialog(h('h2', {}, 'What is on each channel?'), box, foot), name = i => s.channels[i].name;
   let r;
   try { r = await get(`api/s/${s.id}/detect?cap=${s.cap.id}`); } catch (e) { box.replaceChildren(h('p', {class: 'warnt'}, e.message)); return; }
-  const there = f => app.s.decoders.some(x => JSON.stringify([x.stack[0].id, Object.entries(x.stack[0].channels).sort()]) === JSON.stringify([f.stack[0].id, Object.entries(f.stack[0].channels).sort()]));
-  const add = async f => {
-    const q = await act('decoder', {sid: s.id, decoder: {stack: f.stack}});
-    for (const [k, i] of Object.entries(f.channels)) if (q && s.channels[i].name === 'D' + i && k !== 'data') await act('channel', {sid: s.id, i, name: k === 'can_rx' ? 'CAN' : k === 'owr' ? '1-Wire' : k.toUpperCase()});
-    return q;
-  };
+  const there = f => hasFound(app.s, f), add = f => addFound(s, f);
   const sure = c => c >= 0.9 ? ['almost sure', 'ok'] : c >= 0.7 ? ['likely', 'ok'] : ['perhaps', 'mid'];
   const card = f => {
     const [t, k] = sure(f.conf), b = h('button', {class: 'btn pri', disabled: there(f), onclick: async () => { b.disabled = true; if (await add(f)) b.textContent = 'Added'; else b.disabled = false; }}, there(f) ? 'Added' : '＋ Add');

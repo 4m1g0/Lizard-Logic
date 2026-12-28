@@ -257,6 +257,7 @@ export class View {
     g.restore();
     this.lines();
     if (ready) this.needAnn();
+    this.app.guide?.lost();
   }
 
   ruler() {

@@ -2,6 +2,13 @@ import {$, h, act, cmd, toast, fmtT, fmtHz, fmtN, fmtSize, fmtLength, parseLengt
 import {View} from './view.js';
 import {Panels} from './panels.js';
 import {Compare, triggerDialog, detectDialog, mcpDialog} from './extras.js';
+import {Guide} from './guide.js';
+
+const WORDS = [['Channel', 'One of the eight wires of the analyzer, D0 to D7. Each one shows whether its signal is high (1) or low (0).'],
+  ['Sample rate', 'How many times a second the analyzer looks at the wires (4 MS/s = 4 million). Too low and short pulses are lost; higher needs more disk.'],
+  ['Trigger', '“Start when…”: the capture waits for something to happen, so that what you want to see is not missed.'],
+  ['Decoder', 'Reads the pulses of a protocol (UART, I²C, SPI…) and writes what they say: text, addresses, bytes.'],
+  ['Baud', 'Speed of a serial (UART) line in bits per second, such as 9600 or 115200. Both ends must use the same.']];
 
 class App {
   constructor() {
@@ -16,6 +23,7 @@ class App {
     this.cmp = new Compare(this);
     this.view = new View(this);
     this.panels = new Panels(this);
+    this.guide = new Guide(this);
     this.controls();
     this.connect();
   }
@@ -46,6 +54,7 @@ class App {
     const b = $('blank'), t = s.busy ? [s.busy, ''] : c?.state === 'waiting' ? ['Waiting for the trigger', s.waits + ` · ${fmtT(c.seen / (c.rate || 1), 0.1)} watched`]
       : c?.state === 'starting' ? ['Preparing the analyzer…', ''] : !c?.count && !s.running ? ['Ready to capture', 'Press Run (or Space), or drop a .sr, .vcd or .csv file here.'] : null;
     b.hidden = !t;
+    this.guide.render(t?.[0] === 'Ready to capture');
     const sig = JSON.stringify(t);
     if (t && b.sig !== sig) { b.sig = sig; b.replaceChildren(h('b', {}, t[0]), t[1]); }
     $('stCap').textContent = c?.count ? `${fmtN(c.count)} samples · ${c.rate ? `${fmtT(c.count / c.rate)} at ${fmtHz(c.rate)}` : 'unknown rate'} · ${fmtSize(c.count * c.unit)}` + (s.running ? ' · capturing' : '') : '';
@@ -86,20 +95,23 @@ class App {
       $('device').value = s.setup.device;
     }
     const rs = (d?.rates || [s.setup.rate]).join() + s.setup.rate;
-    if (rs !== this.rateSig) { this.rateSig = rs; $('rate').replaceChildren(...(d?.rates.length ? d.rates : [s.setup.rate]).map(r => h('option', {value: String(r)}, fmtHz(r).replace('Hz', 'S/s')))); $('rate').value = String(s.setup.rate); }
+    if (rs !== this.rateSig) { this.rateSig = rs; $('rate').replaceChildren(...(d?.rates.length ? d.rates : [s.setup.rate]).map(r => h('option', {value: String(r)}, `${fmtHz(r).replace('Hz', 'S/s')} · ${r < 1e6 ? 'long recording' : r <= 4e6 ? 'normal' : 'fast signals'}`))); $('rate').value = String(s.setup.rate); }
     set('length', fmtLength(s.setup.limit, s.setup.rate));
     $('length').title = `How long to capture: a time (10 ms, 2 s), a number of samples (5M) or “until stopped”` + (s.setup.limit ? `. Now ${fmtN(s.setup.limit)} samples, ${fmtSize(s.setup.limit)} on disk` : `. It takes ${fmtSize(s.setup.rate * 60)} of disk per minute`);
+    const n = s.setup.limit, unit = Math.ceil(s.channels.length / 8);
+    $('about').textContent = n ? `about ${fmtT(n / s.setup.rate)}, ${fmtSize(n * unit)}` : `${fmtSize(s.setup.rate * 60 * unit)} per minute`;
     set('pre', Math.round(s.setup.pre * 100));
     $('pre').disabled = !s.waits;
-    $('trigger').textContent = s.setup.trigger ? s.waits : 'Trigger' + (s.waits ? ': ' + s.waits : '');
-    $('trigger').title = (s.waits ? `Now: ${s.waits}\n` : '') + 'What to wait for: edges, the width of a pulse, or something in a UART, I²C or SPI transfer (W)';
+    $('preBox').hidden = !s.waits;
+    $('trigger').textContent = s.waits ? 'Start when: ' + s.waits : 'Start when…';
+    $('trigger').title = (s.waits ? `Now: ${s.waits}\n` : 'Now it starts right away.\n') + 'Trigger: what to wait for before recording, such as a change of a channel, a pulse width or bytes of UART, I²C or SPI (W)';
     $('trigger').classList.toggle('on', !!s.waits);
     $('detect').disabled = !s.cap?.count;
     for (const x of ['device', 'rate', 'length', 'trigger']) $(x).disabled = s.running;
     $('save').disabled = !s.cap?.count || s.running;
     $('cursors').setAttribute('aria-pressed', String(!!s.ui.cursors));
     const off = s.channels.filter(c => !c.on), hs = off.map(c => c.i + c.name).join();
-    if (hs !== this.offSig) { this.offSig = hs; $('chHidden').replaceChildren(...(off.length ? [h('button', {class: 'btn', onclick: e => menu(e.currentTarget, item('Show all', () => off.forEach(c => act('channel', {sid: s.id, i: c.i, on: true}))), off.map(c => item(c.name, () => act('channel', {sid: s.id, i: c.i, on: true}), {m: 'D' + c.i})))}, `${off.length} hidden ▾`)] : [])); }
+    if (s.id + hs !== this.offSig) { this.offSig = s.id + hs; const all = () => off.forEach(c => act('channel', {sid: s.id, i: c.i, on: true})); $('chHidden').replaceChildren(...(off.length ? [h('button', {class: 'btn', onclick: all}, 'Show all'), ' ', h('button', {class: 'btn', 'aria-haspopup': 'menu', onclick: e => menu(e.currentTarget, item('Show all', all), off.map(c => item(c.name, () => act('channel', {sid: s.id, i: c.i, on: true}), {m: 'D' + c.i})))}, `${off.length} hidden ▾`)] : [])); }
   }
 
   /** What only the page knows (order, cursors, markers) is kept by the server too, so that it survives a reload. */
@@ -157,7 +169,7 @@ class App {
     $('cursors').onclick = () => this.view.toggleCursors();
     $('zoomIn').onclick = () => this.view.zoom(0.5); $('zoomOut').onclick = () => this.view.zoom(2); $('fit').onclick = () => this.view.fit();
     $('side').onclick = () => { const p = $('panel'); p.hidden = !p.hidden; localStorage.wlPanel = p.hidden ? '' : '1'; $('side').setAttribute('aria-pressed', String(!p.hidden)); this.panels.sig = ''; this.panels.refresh(); };
-    if (localStorage.wlPanel === '' || innerWidth < 900) { $('panel').hidden = true; $('side').setAttribute('aria-pressed', 'false'); }
+    if (localStorage.wlPanel === '' || innerWidth <= 900) { $('panel').hidden = true; $('side').setAttribute('aria-pressed', 'false'); }
     if (+localStorage.wlWidth) $('panel').style.width = localStorage.wlWidth + 'px';
     $('grip').onpointerdown = e => {
       e.preventDefault(); const g = e.currentTarget, x0 = e.clientX, w0 = $('panel').offsetWidth;
@@ -193,10 +205,12 @@ class App {
   }
   help() {
     const k = (...x) => h('span', {}, x.flatMap(t => [h('kbd', {}, t), ' ']));
-    dialog(h('h2', {}, 'Keyboard and mouse'), h('div', {class: 'keys'}, [[k('Wheel'), 'Zoom where the mouse is'], [k('Drag'), 'Move'], [k('Shift', 'Wheel'), 'Move sideways'], [k('Alt', 'Wheel'), 'Move up and down (or the wheel over the names)'],
+    const d = dialog(h('h2', {}, 'Help'), h('div', {class: 'helpbody'}, h('button', {class: 'btn', onclick: () => { d.close(); this.guide.show(); }}, 'Show the getting started guide'),
+      h('h3', {}, 'Words'), h('dl', {class: 'words'}, WORDS.map(([w, t]) => [h('dt', {}, w), h('dd', {}, t)])), h('h3', {}, 'Keyboard and mouse'), h('div', {class: 'keys'}, [[k('Wheel'), 'Zoom where the mouse is'], [k('Drag'), 'Move'], [k('Shift', 'Wheel'), 'Move sideways'], [k('Alt', 'Wheel'), 'Move up and down (or the wheel over the names)'],
       [k('Shift', 'Drag'), 'Measure between two edges'], [k('Double click'), 'Leave a marker'], [k('Space'), 'Run / stop'], [k('F'), 'See the whole capture'], [k('+', '−', '←', '→'), 'Zoom and move'],
       [k('N', 'P'), 'Next / previous edge of the channel under the mouse'], [k('T'), 'Go to the trigger'], [k('Home', 'End'), 'Beginning / end (End follows a capture in progress)'], [k('C'), 'Cursors'], [k('M'), 'Marker under the mouse'],
-      [k('D'), 'Add a decoder'], [k('A'), 'Find out which protocols there are'], [k('W'), 'What to wait for (trigger)'], [k('Ctrl', 'O'), 'Open'], [k('Ctrl', 'S'), 'Save']].flat().map(x => typeof x === 'string' ? h('span', {}, x) : x)), h('p', {class: 'muted'}, 'The mouse over a signal shows the width, period, frequency and duty cycle of that pulse.'));
+      [k('D'), 'Add a decoder'], [k('A'), 'Find out which protocols there are'], [k('W'), 'Start when… (trigger)'], [k('Ctrl', 'O'), 'Open'], [k('Ctrl', 'S'), 'Save']].flat().map(x => typeof x === 'string' ? h('span', {}, x) : x)), h('p', {class: 'muted'}, 'The mouse over a signal shows the width, period, frequency and duty cycle of that pulse.')),
+      h('div', {class: 'row'}, h('span', {class: 'grow'}), h('button', {class: 'btn', onclick: () => d.close()}, 'Close')));
   }
 
   save(fmt, extra = '') { location.href = `api/s/${this.s.id}/save?cap=${this.s.cap.id}&fmt=${fmt}${extra}`; }
