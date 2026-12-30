@@ -19,7 +19,7 @@ try:
     VERSION = _pkg_version("web-logic")
 except PackageNotFoundError:
     VERSION = "0"
-SERVER_INFO = {"name": "weblogic", "title": "web-logic", "version": VERSION}
+SERVER_INFO = {"name": "weblogic", "title": "Lizard Logic", "version": VERSION}
 
 
 class ToolError(Exception):

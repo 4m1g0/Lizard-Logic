@@ -1,6 +1,6 @@
 # Third-party work
 
-web-logic is distributed under the GNU General Public License v3.0 or later (see `LICENSE`).
+Lizard Logic is distributed under the GNU General Public License v3.0 or later (see `LICENSE`).
 
 | Part | From | License |
 |---|---|---|

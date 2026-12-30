@@ -35,8 +35,8 @@ def _lock(folder: Path):
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="weblogic", description="Logic analyzer in the browser, for the 8-channel Saleae Logic and compatible ones.")
     p.add_argument("command", nargs="?", choices=["serve", "mcp"], default="serve",
-                   help="mcp: MCP server over stdin/stdout for AI assistants, which uses the web-logic that is running (docs/mcp.md)")
-    p.add_argument("--url", default=os.environ.get("WEBLOGIC_URL", "http://127.0.0.1:8090"), help="for mcp: where web-logic is running")
+                   help="mcp: MCP server over stdin/stdout for AI assistants, which uses the Lizard Logic that is running (docs/mcp.md)")
+    p.add_argument("--url", default=os.environ.get("WEBLOGIC_URL", "http://127.0.0.1:8090"), help="for mcp: where Lizard Logic is running")
     p.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to use it from other computers (needs a token)")
     p.add_argument("--port", type=int, default=8090)
     p.add_argument("--token", default=os.environ.get("WEBLOGIC_TOKEN", ""), help="access token; generated if --host is not this computer")
@@ -59,16 +59,16 @@ def main(argv: list[str] | None = None) -> None:
         try:
             s.bind((a.host, a.port))
         except OSError as e:
-            sys.exit(f"Port {a.port} cannot be used ({e.strerror}). Is web-logic already running? Choose another one with --port.")
+            sys.exit(f"Port {a.port} cannot be used ({e.strerror}). Is Lizard Logic already running? Choose another one with --port.")
     base, temp = cache_folder(), None
     lock = _lock(base)
     if lock is None:
         temp = tempfile.TemporaryDirectory(prefix="web-logic-")
         base = Path(temp.name)
-        print("Another web-logic is running: the captures of this one will be lost when it closes.")
+        print("Another Lizard Logic is running: the captures of this one will be lost when it closes.")
     here = "localhost" if a.host in ("127.0.0.1", "0.0.0.0", "::", "::1") else a.host
     tail = f"/?token={a.token}" if a.token else "/"
-    print(f"web-logic {__version__}: http://{here}:{a.port}{tail}", flush=True)
+    print(f"Lizard Logic {__version__}: http://{here}:{a.port}{tail}", flush=True)
     if a.host in ("0.0.0.0", "::"):
         print(f"from other computers: http://{socket.gethostname()}:{a.port}{tail}", flush=True)
     if not a.no_browser:

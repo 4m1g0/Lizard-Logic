@@ -241,4 +241,4 @@ class App {
 
 const app = new App();
 window.app = app;                       // handy from the console, and for the tests
-app.start().catch(e => { document.body.append(h('div', {class: 'offline'}, `web-logic could not start: ${e.message}`)); });
+app.start().catch(e => { document.body.append(h('div', {class: 'offline'}, `Lizard Logic could not start: ${e.message}`)); });

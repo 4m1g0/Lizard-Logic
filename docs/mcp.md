@@ -1,10 +1,10 @@
-# Using web-logic from an assistant (MCP)
+# Using Lizard Logic from an assistant (MCP)
 
 With the MCP server an assistant such as Claude Code can capture what a board really does on its pins, decode it and check it against the firmware it is writing.
 
 ## Setting it up
 
-web-logic must be running (`weblogic`). Then, once:
+Lizard Logic must be running (`weblogic`). Then, once:
 
 ```bash
 claude mcp add --scope user weblogic -- /path/to/web-logic/.venv/bin/weblogic mcp
@@ -12,7 +12,7 @@ claude mcp add --scope user weblogic -- /path/to/web-logic/.venv/bin/weblogic mc
 
 The 🤖 button of the page shows this command with the right path for your installation, the last calls, and a switch to turn the access off. Assistants that speak MCP over HTTP can use `http://localhost:8090/mcp` directly.
 
-If web-logic runs elsewhere or on another port: `weblogic mcp --url http://host:port --token <token>`, or the variables `WEBLOGIC_URL` and `WEBLOGIC_TOKEN`. The token is only needed when web-logic was started with `--host`.
+If Lizard Logic runs elsewhere or on another port: `weblogic mcp --url http://host:port --token <token>`, or the variables `WEBLOGIC_URL` and `WEBLOGIC_TOKEN`. The token is only needed when Lizard Logic was started with `--host`.
 
 ## How it is used
 

@@ -503,7 +503,7 @@ class App:
         if self.token:
             given = req.query.get("token") or req.cookies.get("weblogic") or req.headers.get("Authorization", "").removeprefix("Bearer ")
             if not hmac.compare_digest(given.encode(), self.token.encode()):
-                raise web.HTTPUnauthorized(text="Open the address that web-logic printed when it started: it includes the access token.")
+                raise web.HTTPUnauthorized(text="Open the address that Lizard Logic printed when it started: it includes the access token.")
         elif host not in LOCAL:                                      # another name for this computer: a page on the internet could use it
             raise web.HTTPForbidden(text="unknown host name")
         try:

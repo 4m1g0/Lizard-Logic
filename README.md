@@ -1,4 +1,4 @@
-# web-logic
+# Lizard Logic (web)
 
 A logic analyzer in the browser for the **8-channel Saleae Logic** (the original one, USB `0925:3881`) and the many compatible analyzers with a Cypress FX2 chip.
 A Python server talks to the analyzer and the page shows the signals and what they say, with the 131 protocol decoders of [sigrok](https://sigrok.org).

@@ -1,7 +1,7 @@
 """What an assistant reads: the instructions and the tools."""
 from __future__ import annotations
 
-INSTRUCTIONS = """web-logic is a logic analyzer (8 digital channels, up to 24 MS/s) connected to this computer. Use it to check what a board really does on its pins: UART, I2C, SPI, CAN, PWM and 130 protocols.
+INSTRUCTIONS = """Lizard Logic is a logic analyzer (8 digital channels, up to 24 MS/s) connected to this computer. Use it to check what a board really does on its pins: UART, I2C, SPI, CAN, PWM and 130 protocols.
 
 Order that never misses anything:
 1. capture: it arms the analyzer and returns when it is really recording (or waiting for the trigger).

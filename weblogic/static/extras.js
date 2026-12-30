@@ -123,7 +123,7 @@ export async function mcpDialog() {
     const q = x => /[^\w./:-]/.test(x) ? `'${x.replaceAll("'", "'\\''")}'` : x, line = 'claude mcp add --scope user weblogic ' + (r.needs_token ? '--env WEBLOGIC_TOKEN=… ' : '') + '-- ' + r.command.map(q).join(' ');
     box.replaceChildren(h('p', {}, 'An assistant such as Claude Code can capture, decode and compare by itself, for example to check what a board does after it changes the firmware. It works in its own tabs and you see everything here.'),
       h('p', {class: 'muted'}, 'Run this once in a terminal:'), h('div', {class: 'row'}, h('code', {class: 'grow'}, line), h('button', {class: 'btn', onclick: e => navigator.clipboard.writeText(line).then(() => { e.target.textContent = 'Copied'; })}, 'Copy')),
-      h('p', {class: 'muted'}, `By HTTP: ${r.url}`), h('label', {class: 'ck'}, h('input', {type: 'checkbox', checked: r.enabled, onchange: async e => draw(await post('api/mcp', {enabled: e.target.checked}))}), 'Assistants may use web-logic'),
+      h('p', {class: 'muted'}, `By HTTP: ${r.url}`), h('label', {class: 'ck'}, h('input', {type: 'checkbox', checked: r.enabled, onchange: async e => draw(await post('api/mcp', {enabled: e.target.checked}))}), 'Assistants may use Lizard Logic'),
       h('h3', {}, 'Last calls'), r.calls.length ? h('div', {class: 'calls'}, r.calls.reverse().map(c => h('div', {}, h('span', {class: 'muted'}, new Date(c.t * 1000).toLocaleTimeString()), ' ', c.tool, c.ok === false ? h('span', {class: 'warnt'}, '  refused') : c.ok == null ? '  …' : ''))) : h('p', {class: 'muted'}, 'None yet.'));
   };
   draw(await get('api/mcp'));

@@ -1,6 +1,6 @@
 # Decoders compared with sigrok
 
-`tests/conformance.py` runs the tests of `sigrok-test` (118 decoders, real captures of `sigrok-dumps`) on the engine of web-logic and compares the output with the expected files.
+`tests/conformance.py` runs the tests of `sigrok-test` (118 decoders, real captures of `sigrok-dumps`) on the engine of Lizard Logic and compares the output with the expected files.
 
 ```bash
 mkdir sigrok && cd sigrok

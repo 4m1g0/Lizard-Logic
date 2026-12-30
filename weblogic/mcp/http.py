@@ -39,7 +39,7 @@ class Endpoint:
 
     async def post(self, request: web.Request):
         if not self.app.settings["mcp"]:
-            raise web.HTTPForbidden(text="the use by assistants is switched off in web-logic (robot button of the top bar)")
+            raise web.HTTPForbidden(text="the use by assistants is switched off in Lizard Logic (robot button of the top bar)")
         if request.content_type != "application/json":
             raise web.HTTPUnsupportedMediaType(text="application/json expected")
         try:
