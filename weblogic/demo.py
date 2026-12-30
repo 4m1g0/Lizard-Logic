@@ -64,7 +64,7 @@ def pattern(rate: int) -> np.ndarray:
         raw = int((21.5 + i * 0.25) * 2) << 7
         _i2c(scl, sda, base + 0.004, [(0x48, True, raw.to_bytes(2, "big"))])
         t = _spi(cs, clk, mosi, miso, base + 0.008, b"\x9f\0\0\0", b"\0\xc2\x20\x15")
-        text = b"web-logic demo page %d" % i
+        text = b"Lizard Logic demo page %d" % i
         _spi(cs, clk, mosi, miso, t + 20e-6, bytes([3, 0, i, 0]) + bytes(len(text)), bytes(4) + text)
     n = round(PERIOD * 1000)
     for i in range(n):

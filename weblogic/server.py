@@ -524,7 +524,10 @@ class App:
 
         async def index(_req):
             return web.FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
-        app.add_routes([web.get("/", index), web.get("/api/ws", self.h_ws), web.post("/api/cmd", self.h_command), web.get("/api/decoders", self.h_catalogue),
+
+        async def favicon(_req):                                     # browsers without SVG icons ask for this one
+            return web.FileResponse(STATIC / "favicon.ico")
+        app.add_routes([web.get("/", index), web.get("/favicon.ico", favicon), web.get("/api/ws", self.h_ws), web.post("/api/cmd", self.h_command), web.get("/api/decoders", self.h_catalogue),
                         web.post("/api/open", self.h_open)])
         for name in ("tiles", "edges", "stats", "ann", "table", "binary", "save", "detect", "compare"):
             app.router.add_get(f"/api/s/{{sid}}/{name}", getattr(self, "h_" + name))

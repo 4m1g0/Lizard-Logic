@@ -268,7 +268,7 @@ def save(cap: Capture, out: Path, fmt: str, chans: list[tuple[int, str]], a: int
         unit, tick = next(((u, n) for u, n in (("ns", 10 ** 9), ("ps", 10 ** 12)) if n % cap.rate == 0), ("ps", 10 ** 12))
         ids = {c: chr(33 + i) for i, (c, _) in enumerate(clean)}
         with open(out, "w") as f:
-            f.write(f"$version web-logic $end\n$timescale 1 {unit} $end\n$scope module logic $end\n")
+            f.write(f"$version Lizard Logic $end\n$timescale 1 {unit} $end\n$scope module logic $end\n")
             f.writelines(f"$var wire 1 {ids[c]} {nm} $end\n" for c, nm in clean)
             f.write("$upscope $end\n$enddefinitions $end\n")
             prev = None

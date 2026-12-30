@@ -1,4 +1,4 @@
-# Lets the user who is logged in use the logic analyzers supported by web-logic.
+# Lets the user who is logged in use the logic analyzers supported by Lizard Logic.
 #   sudo cp 60-web-logic.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
 ACTION=="remove", GOTO="web_logic_end"
 SUBSYSTEM!="usb", GOTO="web_logic_end"

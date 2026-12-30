@@ -256,7 +256,7 @@ def test_demo_contents(rate):
     lm = decode(a, rate, [{"id": "i2c", "channels": {"scl": 1, "sda": 2}}, {"id": "lm75"}])
     assert any("21.5" in t[0] for d, _, t in lm if d == "lm75")
     fl = decode(a, rate, [{"id": "spi", "channels": {"cs": 3, "clk": 4, "mosi": 5, "miso": 6}}, {"id": "spiflash", "options": {"format": "ascii"}}])
-    assert any("web-logic demo page 0" in t[0] for d, _, t in fl if d == "spiflash")
+    assert any("Lizard Logic demo page 0" in t[0] for d, _, t in fl if d == "spiflash")
 
 
 # ---------------------------------------------------------------- the USB analyzer, against an imitation of it

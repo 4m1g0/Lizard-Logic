@@ -57,7 +57,7 @@ def test_whole_session(tmp_path):
         r = await (await c.get(u + f"tiles?cap={cap['id']}&k=11&t=0,1")).read()
         assert len(r) == 2 * (8 + 2048) and np.frombuffer(r, np.uint32, 2)[0] == -(-2_000_000 >> 11)
         t = await (await c.get(u + f"table?dec={dec['id']}&q=demo+page")).json()
-        assert t["total"] >= 2 and "web-logic demo page" in t["items"][0][5]
+        assert t["total"] >= 2 and "Lizard Logic demo page" in t["items"][0][5]
         a = await (await c.get(u + "ann?a=0&b=2000000&spp=1500")).json()
         rows = a[dec["id"]]["rows"]
         assert sum(len(x["a"]) + len(x["b"]) for x in rows.values()) < 3000 and any(x["b"] for x in rows.values())
@@ -116,6 +116,8 @@ def test_who_may_enter(tmp_path):
         assert (await c.get("/", headers={"Host": "evil.example"})).status == 403
         assert (await c.post("/api/cmd", json={"op": "new"}, headers={"Origin": "http://evil.example"})).status == 403
         assert (await c.get("/static/../server.py")).status == 404
+        assert "<title>Lizard Logic</title>" in await (await c.get("/")).text() and (await c.get("/static/favicon.svg")).status == 200
+        assert (await (await c.get("/favicon.ico")).read())[:4] == b"\0\0\1\0"
         r = await c.get("/api/decoders")
         assert len((await r.json())["decoders"]) > 120
     run(tmp_path, local)

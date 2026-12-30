@@ -92,7 +92,7 @@ def test_mcp(tmp_path):
         r = await call(c, "capture_result", timeout_s=20)
         assert r["state"] == "done" and r["triggered"] and -0.03 <= r["from_s"] < 0 and len(r["channels"]) == 8
         uart, spi = r["decoders"]
-        assert uart["total"] > 30 and "web-logic demo page" in json.dumps(spi["items"]) and uart["bytes"]["rx"] > 30
+        assert uart["total"] > 30 and "Lizard Logic demo page" in json.dumps(spi["items"]) and uart["bytes"]["rx"] > 30
         r = await call(c, "bytes", tab="before", decoder=uart["id"], length=60)
         assert "ok\r\n" in r["text"]
         r = await call(c, "decoded", decoder=spi["id"], contains="demo page", limit=1)
