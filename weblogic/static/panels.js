@@ -43,7 +43,7 @@ export class Panels {
     this.app = app;
     this.tab = localStorage.wlTab || 'dec';
     this.body = $('pbody');
-    document.querySelectorAll('.ptabs button').forEach(b => b.onclick = () => this.select(b.dataset.t));
+    document.querySelectorAll('.ptabs button[data-t]').forEach(b => b.onclick = () => this.select(b.dataset.t));
     this.filter = {}; this.sig = '';
   }
   get s() { return this.app.s; }
@@ -52,7 +52,7 @@ export class Panels {
   /** Called on every change of state; it rebuilds only when something of what is shown is different. */
   refresh() {
     if (!this.s || $('panel').hidden) return;
-    document.querySelectorAll('.ptabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === this.tab));
+    document.querySelectorAll('.ptabs button[data-t]').forEach(b => b.setAttribute('aria-selected', b.dataset.t === this.tab));
     this['r_' + this.tab]();
   }
   rebuild(sig, ...kids) {
@@ -181,7 +181,7 @@ export class Panels {
       return [choose, h('div', {class: 'row'}, h('input', {type: 'search', placeholder: 'Search in the decoded text', value: F.q, 'aria-label': 'Search', oninput: e => { clearTimeout(wait); wait = setTimeout(() => { F.q = e.target.value; this.list.el.scrollTop = 0; this.list.reset(); }, 200); }})),
         h('div', {class: 'checks'}, rows.map(r => h('label', {}, h('input', {type: 'checkbox', checked: !F.off.has(r.id), onchange: e => { e.target.checked ? F.off.delete(r.id) : F.off.add(r.id); this.list.reset(); }}), d.stack.length > 1 ? `${r.dec}: ${r.name}` : r.name)),
           h('label', {title: 'Place the cursors first (C)'}, h('input', {type: 'checkbox', checked: F.span, onchange: e => { F.span = e.target.checked; this.list.reset(); }}), h('b', {}, 'between the cursors'))),
-        this.list.el, h('div', {class: 'row'}, count, h('button', {class: 'btn', onclick: () => { location.href = this.url('table.csv'); }}, 'Export CSV'))];
+        this.list.el, h('div', {class: 'row'}, count, h('button', {class: 'btn', title: 'The row at the middle of the drawing', onclick: async () => { const v = this.app.view, r = await fetch(this.url('table', `&at=${Math.max(0, Math.round(v.at(v.w / 2)))}&limit=1`)).then(r => r.json()).catch(() => null); if (r?.at != null) this.list.go(r.at); }}, 'Go to here'), h('button', {class: 'btn', onclick: () => { location.href = this.url('table.csv'); }}, 'Export CSV'))];
     });
     const v = `${d.run?.version}${F.span ? s.ui.cursors : ''}`;
     if (made || this.ver !== v) { this.ver = v; this.list.reset(); }
@@ -220,20 +220,25 @@ export class Panels {
   // ---------------------------------------------------------------- measurements
   r_meas() {
     const s = this.s, ui = s.ui, v = this.app.view, c = ui.cursors && [...ui.cursors].sort((a, b) => a - b), m = [...ui.markers || []].sort((a, b) => a.s - b.s);
-    const sig = 'meas' + s.id + JSON.stringify([c, m, s.cap?.id, s.cap?.count && !s.running, s.channels]);
+    // without cursors the statistics are of what is on screen
+    const seen = !c && s.cap?.count ? [Math.max(0, Math.floor(v.v.off)), Math.min(s.cap.count, Math.ceil(v.at(v.w)))] : null, range = c || seen;
+    const table = () => h('table', {style: {'margin-top': '8px'}}, h('thead', {}, h('tr', {}, ['', '↑', '↓', 'Average', 'Duty'].map(t => h('th', {}, t)))), body);
+    const mark = at => this.app.view.addMarker(Math.max(0, Math.min(s.cap.count, Math.round(at))));
+    const sig = 'meas' + s.id + JSON.stringify([seen, c, m, s.cap?.id, s.cap?.count && !s.running, s.channels]);
     const body = h('tbody');
     const made = this.rebuild(sig, () => [
       h('div', {class: 'card'}, c && s.cap ? [h('div', {class: 'big'}, v.span(c[1] - c[0])), h('div', {class: 'muted'}, `${v.rate && c[1] > c[0] ? fmtHz(v.rate / (c[1] - c[0])) + ' · ' : ''}${fmtN(c[1] - c[0])} samples · from ${v.time(c[0], 0.1 / (v.rate || 1))} to ${v.time(c[1], 0.1 / (v.rate || 1))}`),
-        h('table', {style: {'margin-top': '8px'}}, h('thead', {}, h('tr', {}, ['', '↑', '↓', 'Average', 'Duty'].map(t => h('th', {}, t)))), body)]
-        : [h('b', {}, 'Between two points'), h('p', {class: 'muted'}, 'Shift + drag over the signals, or press C. The ends stick to the edges. The table then shows the edges, frequency and duty cycle of each channel.')]),
-      h('div', {class: 'card'}, h('b', {}, 'Markers'), !m.length && h('p', {class: 'muted'}, 'Double click on a signal to leave a marker.'),
+        table()]
+        : [h('b', {}, 'Between two points'), h('p', {class: 'muted'}, 'Shift + drag (or long press and drag) over the signals, or press Cursors. The ends stick to the edges.'), seen && [h('b', {}, 'What is on screen'), table()]]),
+      h('div', {class: 'card'}, h('b', {}, 'Markers'), !m.length && h('p', {class: 'muted'}, 'Double click (or long press) on a signal to leave a marker.'),
+        s.cap?.count > 0 && h('div', {class: 'row'}, h('button', {class: 'btn', onclick: () => mark(v.at(v.w / 2))}, '＋ At the middle'), c && h('button', {class: 'btn', onclick: () => mark(ui.cursors[0])}, '＋ At cursor A')),
         m.length > 0 && h('table', {}, h('tbody', {}, m.map((x, i) => h('tr', {}, h('td', {}, h('input', {value: x.name, size: 8, 'aria-label': 'Name of the marker', onchange: e => this.app.ui({markers: ui.markers.map(y => y === x ? {...y, name: e.target.value.trim().slice(0, 30) || x.name} : y)})})),
           h('td', {}, v.time(x.s, 0.1 / (v.rate || 1))), h('td', {class: 'muted'}, i ? '+' + v.span(x.s - m[i - 1].s) : ''),
           h('td', {}, h('button', {class: 'icon', title: 'Go', onclick: () => { v.v.off = x.s - v.w / 2 * v.v.spp; v.v.mode = 'free'; v.moved(); }}, '→'), h('button', {class: 'icon', title: 'Remove', onclick: () => this.app.ui({markers: ui.markers.filter(y => y !== x)})}, '✕')))))))]);
-    if (made && c && s.cap && c[1] > c[0]) {
+    if (made && range && s.cap && range[1] > range[0]) {
       clearTimeout(this.mt);
       this.mt = setTimeout(async () => {
-        const r = await fetch(`api/s/${s.id}/stats?cap=${s.cap.id}&a=${c[0]}&b=${c[1]}`).then(r => r.json()).catch(() => null);
+        const r = await fetch(`api/s/${s.id}/stats?cap=${s.cap.id}&a=${range[0]}&b=${range[1]}`).then(r => r.json()).catch(() => null);
         if (!r) return;
         if (r.error) { body.replaceChildren(h('tr', {}, h('td', {colspan: '5', class: 'warnt'}, r.error))); return; }
         body.replaceChildren(...s.channels.filter(k => k.on).map(k => { const q = r.channels[k.i]; return h('tr', {}, h('td', {}, h('span', {class: 'sw', style: {'--c': k.color}}), k.name), h('td', {}, fmtN(q.rising)), h('td', {}, fmtN(q.falling)), h('td', {}, fmtHz(q.freq)), h('td', {}, q.duty == null ? '—' : (q.duty * 100).toFixed(1) + ' %')); }));

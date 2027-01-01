@@ -23,7 +23,8 @@ sudo cp weblogic/firmware/60-web-logic.rules /etc/udev/rules.d/ && sudo udevadm 
 - **Trigger** on levels and edges of any channels at once, with the part before it, and **Repeat** to catch one event after another.
 - **Trigger on a protocol or a pulse**: bytes or errors in UART, addresses, bytes or a NACK in I²C, bytes in SPI ("stop when the sensor answers NACK", "when the flash gets `9F`"), or a pulse that is too short or too long.
 - **Look**: zoom and move at the same speed whatever the length. No pulse disappears when zooming out, however narrow.
-- **Measure**: the mouse over a pulse shows its width, period, frequency and duty cycle; Shift + drag measures between two edges, with a table of edges, frequency and duty cycle of each channel; markers with names.
+- **Measure**: the mouse over a pulse shows its width, period, frequency and duty cycle; Shift + drag (or long press and drag) measures between two edges, with a table of edges, frequency and duty cycle of each channel; markers with names.
+- **Phone**: the page adapts to small screens; drag to move, pinch to zoom, tap a pulse to measure it, long press to measure or leave a marker.
 - **Decode** while capturing, several protocols at once, stacked (SPI › SPI flash, I²C › LM75, UART › Modbus...). Decoders of your own go in `~/.local/share/libsigrokdecode/decoders`, as with sigrok.
 - **What is this?** guesses the protocol, the channels and the baud rate, and adds the decoders ([how good it is](docs/detection.md)).
 - **Compare** two captures: which signals changed, and which messages are only in one of them, with the other one drawn dotted on top.

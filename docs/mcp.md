@@ -7,7 +7,7 @@ With the MCP server an assistant such as Claude Code can capture what a board re
 Lizard Logic must be running (`weblogic`). Then, once:
 
 ```bash
-claude mcp add --scope user weblogic -- /path/to/web-logic/.venv/bin/weblogic mcp
+claude mcp add --scope user weblogic -- /path/to/Lizard-Logic/.venv/bin/weblogic mcp
 ```
 
 The 🤖 button of the page shows this command with the right path for your installation, the last calls, and a switch to turn the access off. Assistants that speak MCP over HTTP can use `http://localhost:8090/mcp` directly.

@@ -94,13 +94,15 @@ export async function addFound(s, f) {
   for (const [k, i] of Object.entries(f.channels)) if (q && s.channels[i].name === 'D' + i && k !== 'data') await act('channel', {sid: s.id, i, name: k === 'can_rx' ? 'CAN' : k === 'owr' ? '1-Wire' : k.toUpperCase()});
   return q;
 }
-export async function detectDialog(app) {
+export async function detectDialog(app, seen = false) {
   const s = app.s;
   if (!s.cap?.count) { toast('Capture something first.'); return; }
   const box = h('div', {class: 'found'}, h('p', {class: 'muted'}, 'Looking at the signals…')), foot = h('div', {class: 'row'});
-  const d = dialog(h('h2', {}, 'What is on each channel?'), box, foot), name = i => s.channels[i].name;
+  const v = app.view, part = seen ? `&a=${Math.max(0, Math.floor(v.v.off))}&b=${Math.min(s.cap.count, Math.ceil(v.at(v.w)))}` : '';
+  const only = h('label', {class: 'ck'}, h('input', {type: 'checkbox', checked: seen, onchange: e => { d.close(); detectDialog(app, e.target.checked); }}), 'Only the part in view');
+  const d = dialog(h('h2', {}, 'What is on each channel?'), only, box, foot), name = i => s.channels[i].name;
   let r;
-  try { r = await get(`api/s/${s.id}/detect?cap=${s.cap.id}`); } catch (e) { box.replaceChildren(h('p', {class: 'warnt'}, e.message)); return; }
+  try { r = await get(`api/s/${s.id}/detect?cap=${s.cap.id}${part}`); } catch (e) { box.replaceChildren(h('p', {class: 'warnt'}, e.message)); return; }
   const there = f => hasFound(app.s, f), add = f => addFound(s, f);
   const sure = c => c >= 0.9 ? ['almost sure', 'ok'] : c >= 0.7 ? ['likely', 'ok'] : ['perhaps', 'mid'];
   const card = f => {

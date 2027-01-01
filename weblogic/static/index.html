@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lizard Logic</title>
 <link rel="icon" type="image/svg+xml" href="static/favicon.svg">
 <link rel="stylesheet" href="static/app.css">
@@ -27,6 +27,7 @@
     <button id="trigger" class="btn trigb" aria-haspopup="dialog">Start when…</button>
     <label id="preBox" title="Part of the capture that is before the trigger">Before <input id="pre" type="number" min="0" max="100" step="5" class="num"> %</label>
   </div>
+  <div class="rest">
   <div class="grp" role="group" aria-label="File"><span class="gt" aria-hidden="true">File</span>
     <button id="open" class="btn" title="Open .sr, .vcd, .csv or raw samples (Ctrl+O); you can also drop a file on the page">Open</button>
     <button id="save" class="btn" title="Save or export (Ctrl+S)">Save ▾</button>
@@ -44,6 +45,7 @@
     <button id="fit" class="btn" title="See the whole capture (F)">Fit</button>
     <button id="side" class="btn" title="Show or hide the panel" aria-pressed="true">Panel</button>
   </div>
+  </div>
   <input id="file" type="file" hidden accept=".sr,.vcd,.csv,.bin,.raw">
 </div>
 <div id="note" class="note" role="status" hidden></div>
@@ -53,7 +55,7 @@
   <div id="stage" class="stage"><canvas id="cv" tabindex="0" aria-label="Signals"></canvas><div id="tip" class="tip" hidden></div><div id="blank" class="blank" hidden></div><div id="guide" class="guide" role="region" aria-label="Getting started" hidden></div><button id="lost" class="btn pri lost" hidden></button></div>
   <aside id="panel" class="panel">
     <div class="grip" id="grip"></div>
-    <nav class="ptabs" role="tablist"><button data-t="dec">Decoders</button><button data-t="table">Decoded</button><button data-t="bytes">Bytes</button><button data-t="meas">Measure</button><button data-t="cmp">Compare</button></nav>
+    <nav class="ptabs" role="tablist"><button data-t="dec">Decoders</button><button data-t="table">Decoded</button><button data-t="bytes">Bytes</button><button data-t="meas">Measure</button><button data-t="cmp">Compare</button><button id="pclose" class="icon" title="Close the panel" aria-label="Close the panel">✕</button></nav>
     <div id="pbody" class="pbody"></div>
   </aside>
 </main>

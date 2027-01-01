@@ -2,7 +2,7 @@
 // the OR of the samples of the column, so at any zoom what is drawn is exact to the pixel and costs the same.
 import {$, clamp, h, act, fmtT, fmtHz, fmtN, menu, item, closeMenu, trigIcon, TRIG} from './util.js';
 
-const TILE = 1024, RULER = 40, CH = 46, ANN = 24, GAP = 8, SNAP = 9;
+const TILE = 1024, RULER = 40, CH = 46, ANN = matchMedia('(pointer:coarse)').matches ? 32 : 24, GAP = 8, SNAP = 9;
 const SW = ['#c08a5a', '#ff6b6b', '#ffb84d', '#f2e35c', '#3ddc97', '#4cc2ff', '#c792ea', '#b8c1cf'];
 const HUES = [205, 150, 35, 280, 0, 95, 325, 180, 55, 240, 15, 125];
 
@@ -59,7 +59,11 @@ export class View {
     else if (v.mode === 'end') v.off = this.cap.count - this.w * v.spp;
   }
   fit() { this.v.mode = 'fit'; this.follow(); this.moved(); }
-  moved() { this.app.showZoom(); this.redraw(); }
+  moved() {
+    this.app.showZoom(); this.redraw();
+    // without cursors the Measure panel is about what is on screen
+    clearTimeout(this.movedT); this.movedT = setTimeout(() => { if (this.app.panels?.tab === 'meas' && !this.s?.ui.cursors) this.app.panels.refresh(); }, 250);
+  }
   zoom(f, x = this.w / 2) {
     const v = this.v, s = this.at(x), max = Math.max(2 * this.total() / this.w, 1);
     v.spp = clamp(v.spp * f, 1 / 64, max);
@@ -422,7 +426,7 @@ export class View {
     return clamp(Math.round(s), 0, this.cap?.count || 0);
   }
   grab(x) {                                       // the line under the mouse
-    const ui = this.s.ui, near = s => Math.abs(this.x(s) - x) < 6;
+    const ui = this.s.ui, near = s => Math.abs(this.x(s) - x) < (this.touch ? 18 : 6);
     if (ui.cursors) { const i = ui.cursors.findIndex(near); if (i >= 0) return {kind: 'cursor', i}; }
     const i = (ui.markers || []).findIndex(m => near(m.s));
     return i >= 0 ? {kind: 'marker', i} : null;
@@ -446,10 +450,21 @@ export class View {
   events() {
     const cv = this.cv, at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     const pts = new Map();
-    let drag = null, pinch = null;
+    let drag = null, pinch = null, hold = 0;
+    // a finger that stays still: measure from there (drag), or on a line, remove it
+    const press = (id, x, y) => {
+      if (!pts.has(id) || pts.size !== 1 || !drag || drag.moved || !this.cap?.count) return;
+      navigator.vibrate?.(20);
+      const l = this.grab(x);
+      if (l) { drag = null; this.lineMenu(l, cv.getBoundingClientRect().left + x, cv.getBoundingClientRect().top + y); return; }
+      const s = this.at(x);
+      drag = {range: this.snap(s, y), a: s, x, y, held: true};
+    };
     cv.addEventListener('pointerdown', e => {
       if (e.button > 1 || !this.s) return;
       const [x, y] = at(e);
+      this.touch = e.pointerType === 'touch';
+      clearTimeout(hold);
       cv.focus(); cv.setPointerCapture(e.pointerId);
       pts.set(e.pointerId, [x, y]);
       if (pts.size === 2) { drag = null; const p = [...pts.values()]; pinch = {d: Math.abs(p[0][0] - p[1][0]) || 1, m: (p[0][0] + p[1][0]) / 2}; return; }
@@ -458,6 +473,7 @@ export class View {
       else if (e.shiftKey && this.cap?.count) { const s = this.at(x); drag = {range: this.snap(s, y), a: s, x, y}; }
       else drag = {x, y, off: this.v.off, top: this.v.top};
       this.hideTip();
+      if (this.touch) hold = setTimeout(press, 450, e.pointerId, x, y);
     });
     cv.addEventListener('pointermove', e => {
       if (!this.s) return;
@@ -468,11 +484,12 @@ export class View {
         const p = [...pts.values()], d = Math.abs(p[0][0] - p[1][0]) || 1, m = (p[0][0] + p[1][0]) / 2;
         this.pan(pinch.m - m); if (d > 20) this.zoom(pinch.d / d, m); pinch = {d, m}; return;
       }
-      if (!drag) { this.onHover(x, y); return; }
+      if (drag && Math.hypot(x - drag.x, y - drag.y) >= 8) clearTimeout(hold);
+      if (!drag) { if (e.pointerType !== 'touch') this.onHover(x, y); return; }
       if (drag.line) this.put(drag.line, clamp(Math.round(this.at(x)), 0, this.cap?.count || 0));
       else if (drag.range) this.app.ui({cursors: [Math.round(drag.a), clamp(Math.round(this.at(x)), 0, this.cap.count)]});
       else {
-        if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < 4) return;
+        if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < (this.touch ? 8 : 4)) return;
         drag.moved = true; cv.style.cursor = 'grabbing';
         this.v.off = drag.off - (x - drag.x) * this.v.spp;
         if (Math.abs(x - drag.x) > 3) this.v.mode = 'free';
@@ -482,22 +499,27 @@ export class View {
     });
     const up = async e => {
       const [x, y] = at(e), d = drag;
-      pts.delete(e.pointerId); drag = null;
+      pts.delete(e.pointerId); drag = null; clearTimeout(hold);
       if (pts.size < 2) pinch = null;
       cv.style.cursor = '';
       if (e.type === 'pointercancel' || !d) return;
       if (d.line && Math.abs(x - d.x) > 2) this.put(d.line, await this.snap(this.at(x), y));
       else if (d.range && Math.abs(x - d.x) > 3) this.app.ui({cursors: [await d.range, await this.snap(this.at(x), y)]});
-      else if (!d.line && !d.range && !d.moved) this.click(x, y);
+      else if (d.held) {
+        const s = await d.range, r = cv.getBoundingClientRect();
+        menu({x: r.left + x, y: r.top + y}, item('Marker here', () => this.addMarker(s)), item(this.s.ui.cursors ? 'Remove the cursors' : 'Cursors', () => this.toggleCursors()));
+      }
+      else if (!d.line && !d.range && !d.moved) { this.click(x, y); if (this.touch) this.onHover(x, y); }          // a tap shows what hovering does
     };
     cv.addEventListener('pointerup', up);
     cv.addEventListener('pointercancel', up);
-    cv.addEventListener('pointerleave', () => { this.mouse = null; this.hideTip(); this.app.showPos(null); });
+    cv.addEventListener('pointerleave', e => {
+      if (e.pointerType === 'touch') return; this.mouse = null; this.hideTip(); this.app.showPos(null); });
     cv.addEventListener('dblclick', async e => { const [x, y] = at(e); if (this.cap?.count && !this.grab(x)) this.addMarker(await this.snap(this.at(x), y)); });
     cv.addEventListener('contextmenu', e => {
+      if (this.touch) { e.preventDefault(); return; }                // the long press does it
       const [x] = at(e), l = this.grab(x);
-      if (l?.kind === 'marker') { e.preventDefault(); menu({x: e.clientX, y: e.clientY}, item('Remove the marker', () => this.app.ui({markers: this.s.ui.markers.filter((_, i) => i !== l.i)}))); }
-      else if (l) { e.preventDefault(); menu({x: e.clientX, y: e.clientY}, item('Remove the cursors', () => this.toggleCursors())); }
+      if (l) { e.preventDefault(); this.lineMenu(l, e.clientX, e.clientY); }
     });
     const wheel = (e, labels) => {
       if (!this.s) return;
@@ -511,8 +533,21 @@ export class View {
     };
     cv.addEventListener('wheel', e => wheel(e, false), {passive: false});
     this.labels.addEventListener('wheel', e => wheel(e, true), {passive: false});
+    // and a finger over the names moves up and down
+    let slide = null;
+    this.labels.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !e.target.closest('.bar2') && this.s) slide = {y: e.clientY, top: this.v.top, id: e.pointerId}; });
+    this.labels.addEventListener('pointermove', e => {
+      if (!slide || slide.id !== e.pointerId || !slide.on && Math.abs(e.clientY - slide.y) < 8) return;
+      if (!slide.on) { slide.on = true; this.labels.setPointerCapture(e.pointerId); }
+      this.v.top = clamp(slide.top - (e.clientY - slide.y), 0, Math.max(0, this.height - (this.h - RULER)));
+      this.drawLabels(); this.redraw();
+    });
+    for (const t of ['pointerup', 'pointercancel']) this.labels.addEventListener(t, () => { slide = null; });
   }
 
+  lineMenu(l, x, y) {
+    menu({x, y}, l.kind === 'marker' ? item('Remove the marker', () => this.app.ui({markers: this.s.ui.markers.filter((_, i) => i !== l.i)})) : item('Remove the cursors', () => this.toggleCursors()));
+  }
   hideTip() { this.tip.hidden = true; if (this.edges) { this.edges = null; this.redraw(); } clearTimeout(this.hoverT); this.hoverN = (this.hoverN || 0) + 1; }
   annAt(x, y) {
     const r = this.rowAt(y), d = r?.type === 'd' && this.ann?.sid === this.s.id && this.ann.d[r.d.id]?.rows[r.r.id];

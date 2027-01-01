@@ -2,7 +2,9 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-body{display:flex;flex-direction:column;overflow:hidden}
+body{display:flex;flex-direction:column;overflow:hidden;height:100dvh}
+.rest{display:contents}
+#pclose{display:none}
 .grow{flex:1}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -66,8 +68,8 @@ main{flex:1;min-height:0;display:flex}
 .panel{width:390px;flex:none;position:relative;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--line);min-width:260px;max-width:75vw}
 .grip{position:absolute;left:-4px;top:0;bottom:0;width:8px;cursor:col-resize;z-index:4;touch-action:none}
 .ptabs{display:flex;border-bottom:1px solid var(--line);flex:none}
-.ptabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;color:var(--mute);padding:9px 4px;cursor:pointer}
-.ptabs button[aria-selected=true]{color:var(--text);border-color:var(--accent)}
+.ptabs button[data-t]{flex:1;background:none;border:0;border-bottom:2px solid transparent;color:var(--mute);padding:9px 4px;cursor:pointer}
+.ptabs button[data-t][aria-selected=true]{color:var(--text);border-color:var(--accent)}
 .pbody{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:10px}
 .pbody>*{flex:none}
 .pbody .fill{flex:1;min-height:120px}
@@ -189,3 +191,64 @@ details>.seg{margin:10px 0}
 .words{display:grid;grid-template-columns:100px 1fr;gap:6px 14px;margin:0;font-size:13px}
 .words dt{font-weight:600}
 .words dd{margin:0}
+
+/* ---- touch screens and phones; none of this applies to a desktop window */
+@media (pointer:coarse){
+  .btn,.seg button,input:not([type=checkbox]):not([type=radio]):not([type=range]),select,.menu .it,.ptabs button,.dlist button{min-height:40px}
+  input[type=checkbox],input[type=radio]{width:20px;height:20px;flex:none}
+  .menu label.ck,.checks label,label.ck{min-height:40px;align-items:center}
+  .dlist button{flex:none}
+  summary{padding:10px 0}
+  .icon,.tab .x,.toast button{min-width:40px;min-height:40px}
+  .tab .name{min-height:38px}
+  .lab .trg{width:36px;height:36px}
+  .lab .bar2{width:12px}
+  .lab .nm{align-self:stretch}
+  .labels{touch-action:none}
+  .sws button{width:34px;height:34px}
+  .sws{flex-wrap:wrap}
+  .lnk,.ln,.hunk .ln{min-height:32px}
+}
+@media (max-width:900px){
+  #pclose{display:block;flex:none}
+  .grip{display:none}
+  .ptabs button[data-t]{min-width:0;padding-left:3px;padding-right:3px;font-size:13px}
+}
+@media (max-width:700px),(max-height:500px){
+  body{padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px}
+  .brand span{display:none}
+  .brand{margin-right:8px}
+  .tool{flex-wrap:nowrap;gap:6px;padding:4px 6px}
+  .grp{flex:none;flex-wrap:nowrap;padding:0;border:0;background:none;gap:6px}
+  .grp .gt,.about{display:none}
+  .grp.view{order:-1;margin-left:0}
+  #side{order:-1}
+  .rest,.grp.capture{display:flex;gap:6px;min-width:0;overflow-x:auto;scrollbar-width:none}
+  .btn.run{min-width:68px;padding:4px 14px;position:sticky;left:0;z-index:1}
+  #rate{width:170px}
+  .status{gap:8px;padding:2px 8px;overflow-x:auto;scrollbar-width:none;min-height:22px}
+  .toasts{left:8px;right:8px;bottom:30px;max-width:none}
+  .menu{max-width:calc(100vw - 12px);max-height:calc(100dvh - 20px)}
+  dialog{width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:14px;overflow:auto}
+  dialog>*{flex:none}
+  dialog>.dlist,dialog>.found,dialog>.helpbody,dialog>.keys{flex:1 1 auto;min-height:120px}
+  .guide{inset:40px 0 0;padding:8px}
+  .guide .box{padding:12px}
+  .pbody{padding:8px}
+  .row>code{flex-basis:100%}
+}
+@media (max-width:700px) and (min-height:501px){
+  .ask>.row:first-child{flex-wrap:nowrap} .ask>.row:first-child b{min-width:0} .ask>.row:first-child .grow{flex:1 1 0;min-width:0}
+  .tool{flex-direction:column}
+  .labels{width:108px}
+  .panel{left:0;top:auto;width:100%!important;min-width:0;max-width:none;height:70%;border-left:0;border-top:1px solid var(--accent);box-shadow:0 -8px 24px #0008}
+  .dlist button{grid-template-columns:1fr}
+}
+@media (max-height:500px){
+  .bar{height:40px}
+  .grp.capture{flex:0 1 45%}
+  .rest{flex:1 1 55%}
+  .panel{width:min(390px,60vw)!important;min-width:0}
+  .ask{max-height:28vh}
+}
