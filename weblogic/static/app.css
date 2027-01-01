@@ -70,6 +70,8 @@ main{flex:1;min-height:0;display:flex}
 .ptabs{display:flex;border-bottom:1px solid var(--line);flex:none}
 .ptabs button[data-t]{flex:1;background:none;border:0;border-bottom:2px solid transparent;color:var(--mute);padding:9px 4px;cursor:pointer}
 .ptabs button[data-t][aria-selected=true]{color:var(--text);border-color:var(--accent)}
+/* longer words: each tab as wide as its name, in one line */
+:lang(es) .ptabs button[data-t],:lang(ja) .ptabs button[data-t]{flex:1 1 auto;white-space:nowrap;padding-left:3px;padding-right:3px}
 .pbody{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:10px}
 .pbody>*{flex:none}
 .pbody .fill{flex:1;min-height:120px}
@@ -133,7 +135,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padd
 .toast.ok{border-left-color:var(--ok)}
 .toast button{background:none;border:0;color:var(--mute);cursor:pointer}
 .offline{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:40;padding:9px 16px;border-radius:10px;background:#3a2f12;border:1px solid #5b4a1c;color:var(--warn)}
-body.drop::after{content:"Drop the file to open it";position:fixed;inset:10px;border:2px dashed var(--accent);border-radius:14px;background:#0f1318d0;display:grid;place-items:center;font-size:20px;z-index:50}
+body.drop::after{content:var(--drop,"Drop the file to open it");position:fixed;inset:10px;border:2px dashed var(--accent);border-radius:14px;background:#0f1318d0;display:grid;place-items:center;font-size:20px;z-index:50}
 @media (max-width:900px){.labels{width:118px}.lab .pin{display:none}.panel{position:absolute;right:0;top:0;bottom:0;z-index:5;width:min(390px,88vw)}main{position:relative}}
 .trigb{max-width:240px;overflow:hidden;text-overflow:ellipsis}
 .trigb.on{border-color:var(--warn);color:var(--warn)}
@@ -191,6 +193,7 @@ details>.seg{margin:10px 0}
 .words{display:grid;grid-template-columns:100px 1fr;gap:6px 14px;margin:0;font-size:13px}
 .words dt{font-weight:600}
 .words dd{margin:0}
+:lang(ja) .words{grid-template-columns:130px 1fr}
 
 /* ---- touch screens and phones; none of this applies to a desktop window */
 @media (pointer:coarse){
@@ -225,7 +228,7 @@ details>.seg{margin:10px 0}
   .grp.view{order:-1;margin-left:0}
   #side{order:-1}
   .rest,.grp.capture{display:flex;gap:6px;min-width:0;overflow-x:auto;scrollbar-width:none}
-  .btn.run{min-width:68px;padding:4px 14px;position:sticky;left:0;z-index:1}
+  .btn.run{min-width:68px;padding:4px 14px;position:sticky;left:0;z-index:1;flex:none}
   #rate{width:170px}
   .status{gap:8px;padding:2px 8px;overflow-x:auto;scrollbar-width:none;min-height:22px}
   .toasts{left:8px;right:8px;bottom:30px;max-width:none}

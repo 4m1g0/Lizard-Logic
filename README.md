@@ -33,7 +33,7 @@ sudo cp weblogic/firmware/60-web-logic.rules /etc/udev/rules.d/ && sudo udevadm 
 - **Assistants**: an MCP server lets Claude and others capture and check what a firmware really sends ([docs/mcp.md](docs/mcp.md)).
 - Several captures in tabs. They are still there after closing the program (in `~/.cache/web-logic`).
 
-Press **?** in the page for the keyboard and mouse.
+Press **?** in the page for the keyboard and mouse. The page is in English, Spanish or Japanese: it follows the browser, and another language can be chosen there too.
 
 ## Compared with PulseView
 

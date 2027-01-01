@@ -1,6 +1,7 @@
 // The signals: labels on the left and the canvas.  The waveform arrives in tiles, like a map: each one has 1024 columns of 2^k samples, with the AND and
 // the OR of the samples of the column, so at any zoom what is drawn is exact to the pixel and costs the same.
 import {$, clamp, h, act, fmtT, fmtHz, fmtN, menu, item, closeMenu, trigIcon, TRIG} from './util.js';
+import {t, tr} from './i18n.js';
 
 const TILE = 1024, RULER = 40, CH = 46, ANN = matchMedia('(pointer:coarse)').matches ? 32 : 24, GAP = 8, SNAP = 9;
 const SW = ['#c08a5a', '#ff6b6b', '#ffb84d', '#f2e35c', '#3ddc97', '#4cc2ff', '#c792ea', '#b8c1cf'];
@@ -44,7 +45,7 @@ export class View {
   x(s) { return (s - this.v.off) / this.v.spp; }
   at(x) { return this.v.off + x * this.v.spp; }
   time(s, res) { return this.rate ? fmtT((s - this.zero) / this.rate, res) : fmtN(s - this.zero); }
-  span(n) { return this.rate ? fmtT(n / this.rate, 0.1 / this.rate) : fmtN(n) + ' samples'; }
+  span(n) { return this.rate ? fmtT(n / this.rate, 0.1 / this.rate) : t('{n} samples', {n: fmtN(n)}); }
 
   /** Samples that the capture is expected to have, to give it the whole width from the start. */
   total() {
@@ -119,17 +120,17 @@ export class View {
     this.labels.replaceChildren(...this.rows.map(r => {
       const top = RULER + r.y - this.v.top + 'px';
       if (r.type === 'c') {
-        const c = r.c, t = TRIG.find(t => t[0] === c.trig);
+        const c = r.c, trig = TRIG.find(x => x[0] === c.trig)[1];
         return h('div', {class: 'lab', 'data-k': r.key, style: {top, height: r.h + 'px', '--c': c.color}},
-          h('div', {class: 'bar2', title: 'Drag to move', onpointerdown: e => this.dragRow(e, r)}),
-          h('button', {class: 'nm', title: 'Name, colour, hide', onclick: e => this.channelMenu(e.currentTarget, c)}, c.name),
-          c.name !== 'D' + c.i && h('span', {class: 'pin', title: 'Input of the analyzer'}, 'D' + c.i),
-          h('button', {class: 'trg' + (c.trig ? ' on' : ''), title: 'Trigger: ' + t[1], 'aria-label': `Trigger of ${c.name}: ${t[1]}`, onclick: e => this.triggerMenu(e.currentTarget, c)}, trigIcon(c.trig)));
+          h('div', {class: 'bar2', title: t('Drag to move'), onpointerdown: e => this.dragRow(e, r)}),
+          h('button', {class: 'nm', title: t('Name, colour, hide'), onclick: e => this.channelMenu(e.currentTarget, c)}, c.name),
+          c.name !== 'D' + c.i && h('span', {class: 'pin', title: t('Input of the analyzer')}, 'D' + c.i),
+          h('button', {class: 'trg' + (c.trig ? ' on' : ''), title: t('Trigger: {what}', {what: trig}), 'aria-label': t('Trigger of {name}: {what}', {name: c.name, what: trig}), onclick: e => this.triggerMenu(e.currentTarget, c)}, trigIcon(c.trig)));
       }
-      const st = r.first && r.d.run && (r.d.run.error ? h('span', {class: 'st err', title: r.d.run.error}, '⚠') : !r.d.run.done && h('span', {class: 'st', title: 'Decoding'}, '…'));
+      const st = r.first && r.d.run && (r.d.run.error ? h('span', {class: 'st err', title: tr(r.d.run.error)}, '⚠') : !r.d.run.done && h('span', {class: 'st', title: t('Decoding')}, '…'));
       const name = r.dec === undefined && r.first ? r.d.stack.map(x => this.app.cat[x.id].name).join(' › ') : '';
       return h('div', {class: 'lab dec' + (r.first ? ' first' : ''), 'data-k': r.key, style: {top, height: r.h + 'px', '--c': '#5a6b80'}},
-        h('div', {class: 'bar2', title: 'Drag to move', onpointerdown: e => this.dragRow(e, r)}),
+        h('div', {class: 'bar2', title: t('Drag to move'), onpointerdown: e => this.dragRow(e, r)}),
         h('button', {class: 'nm', title: `${r.d.stack.map(x => this.app.cat[x.id].name).join(' › ')}${r.r.name ? ' · ' + r.r.name : ''}`, onclick: () => this.app.editDecoder(r.d.id)},
           name ? name + (r.r.name ? ' · ' + r.r.name : '') : (r.r.dec === this.app.cat[r.d.stack[0].id] || r.d.stack.length < 2 ? '' : r.r.dec.name + ' · ') + r.r.name), st);
     }));
@@ -139,10 +140,10 @@ export class View {
   }
   channelMenu(at, c) {
     const put = o => act('channel', {sid: this.s.id, i: c.i, ...o});
-    const name = h('input', {value: c.name, maxlength: 40, 'aria-label': 'Name', onkeydown: e => { if (e.key === 'Enter') closeMenu(); }, onchange: e => put({name: e.target.value})});
+    const name = h('input', {value: c.name, maxlength: 40, 'aria-label': t('Name'), onkeydown: e => { if (e.key === 'Enter') closeMenu(); }, onchange: e => put({name: e.target.value})});
     const m = menu(at, h('div', {class: 'pop'}, name,
-      h('div', {class: 'sws'}, SW.map(x => h('button', {class: x === c.color ? 'on' : '', style: {'--c': x}, 'aria-label': 'Colour ' + x, onclick: () => { put({color: x}); closeMenu(); }}))),
-      h('button', {class: 'btn', onclick: () => { closeMenu(); put({on: false}); }}, 'Hide this channel')));
+      h('div', {class: 'sws'}, SW.map(x => h('button', {class: x === c.color ? 'on' : '', style: {'--c': x}, 'aria-label': t('Colour {code}', {code: x}), onclick: () => { put({color: x}); closeMenu(); }}))),
+      h('button', {class: 'btn', onclick: () => { closeMenu(); put({on: false}); }}, t('Hide this channel'))));
     if (m) name.select();
   }
   dragRow(e, r) {
@@ -278,8 +279,8 @@ export class View {
       g.fillStyle = '#ffffff0d'; g.fillRect(Math.round(x), RULER, 1, this.h);
       g.fillStyle = '#5a6b80'; g.fillRect(Math.round(x), RULER - 7, 1, 7);
       for (let i = 1; i < 5; i++) g.fillRect(Math.round(x + i * step * r / v.spp / 5), RULER - 4, 1, 4);
-      g.fillStyle = '#8b97a8'; const t = this.rate ? fmtT(n * step, step) : fmtN(n * step), m = g.measureText(t).width / 2 + 3;
-      if (x > -1 && x < this.w + 1) g.fillText(t, clamp(x, m, this.w - m), RULER - 11);
+      g.fillStyle = '#8b97a8'; const s = this.rate ? fmtT(n * step, step) : fmtN(n * step), m = g.measureText(s).width / 2 + 3;
+      if (x > -1 && x < this.w + 1) g.fillText(s, clamp(x, m, this.w - m), RULER - 11);
     }
   }
 
@@ -343,7 +344,7 @@ export class View {
 
   annotations(r) {
     const g = this.g, d = this.ann, y = r.y + 2, hh = r.h - 5;
-    if (r.first && r.d.run?.error && !r.r.id) { g.font = '12px system-ui,sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#ffb84d'; g.fillText(r.d.run.error, 10, y + hh / 2); return; }
+    if (r.first && r.d.run?.error && !r.r.id) { g.font = '12px system-ui,sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#ffb84d'; g.fillText(tr(r.d.run.error), 10, y + hh / 2); return; }
     const x = d && d.sid === this.s.id && d.cap === this.cap?.id && d.d[r.d.id]?.rows[r.r.id];
     if (!x) return;
     g.font = '12px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -395,11 +396,11 @@ export class View {
       const [a, b] = [...ui.cursors].sort((p, q) => p - q), xa = this.x(a), xb = this.x(b);
       g.fillStyle = '#4cc2ff14'; g.fillRect(xa, RULER, xb - xa, this.h - RULER);
       flag(ui.cursors[0], 'A', '#4cc2ff'); flag(ui.cursors[1], 'B', '#4cc2ff');
-      const t = this.span(b - a) + (this.rate && b > a ? '  ·  ' + fmtHz(this.rate / (b - a)) : ''), w = g.measureText(t).width + 16;
+      const s = this.span(b - a) + (this.rate && b > a ? '  ·  ' + fmtHz(this.rate / (b - a)) : ''), w = g.measureText(s).width + 16;
       if (xb > 0 && xa < this.w) {
         const x = clamp((Math.max(xa, 0) + Math.min(xb, this.w)) / 2, w / 2 + 2, this.w - w / 2 - 2), y = this.h - 16;
         g.fillStyle = '#0b0f14e8'; g.strokeStyle = '#4cc2ff'; g.beginPath(); g.roundRect(x - w / 2, y - 11, w, 21, 6); g.fill(); g.stroke();
-        g.fillStyle = '#e6ebf2'; g.textAlign = 'center'; g.fillText(t, x, y);
+        g.fillStyle = '#e6ebf2'; g.textAlign = 'center'; g.fillText(s, x, y);
       }
     }
   }
@@ -507,7 +508,7 @@ export class View {
       else if (d.range && Math.abs(x - d.x) > 3) this.app.ui({cursors: [await d.range, await this.snap(this.at(x), y)]});
       else if (d.held) {
         const s = await d.range, r = cv.getBoundingClientRect();
-        menu({x: r.left + x, y: r.top + y}, item('Marker here', () => this.addMarker(s)), item(this.s.ui.cursors ? 'Remove the cursors' : 'Cursors', () => this.toggleCursors()));
+        menu({x: r.left + x, y: r.top + y}, item(t('Marker here'), () => this.addMarker(s)), item(this.s.ui.cursors ? t('Remove the cursors') : t('Cursors'), () => this.toggleCursors()));
       }
       else if (!d.line && !d.range && !d.moved) { this.click(x, y); if (this.touch) this.onHover(x, y); }          // a tap shows what hovering does
     };
@@ -546,7 +547,7 @@ export class View {
   }
 
   lineMenu(l, x, y) {
-    menu({x, y}, l.kind === 'marker' ? item('Remove the marker', () => this.app.ui({markers: this.s.ui.markers.filter((_, i) => i !== l.i)})) : item('Remove the cursors', () => this.toggleCursors()));
+    menu({x, y}, l.kind === 'marker' ? item(t('Remove the marker'), () => this.app.ui({markers: this.s.ui.markers.filter((_, i) => i !== l.i)})) : item(t('Remove the cursors'), () => this.toggleCursors()));
   }
   hideTip() { this.tip.hidden = true; if (this.edges) { this.edges = null; this.redraw(); } clearTimeout(this.hoverT); this.hoverN = (this.hoverN || 0) + 1; }
   annAt(x, y) {
@@ -578,22 +579,25 @@ export class View {
   }
   pulseTip(x, y) {
     const e = this.edges, out = [];
-    if (e.p == null || e.n == null) out.push(e.p == null && e.n == null ? `Always ${e.level ? 'high' : 'low'}` : `${e.level ? 'High' : 'Low'}, ${e.p == null ? 'from before the start' : 'until the end'}`);
+    const level = e.level ? t('High') : t('Low');
+    if (e.p == null && e.n == null) out.push(e.level ? t('Always high') : t('Always low'));
+    else if (e.p == null) out.push(t('{level}, from before the start', {level}));
+    else if (e.n == null) out.push(t('{level}, until the end', {level}));
     else {
-      out.push(`${e.level ? 'High' : 'Low'}  ${this.span(e.n - e.p)}`);
+      out.push(`${level}  ${this.span(e.n - e.p)}`);
       const [a, b] = e.nn != null ? [e.p, e.nn] : e.pp != null ? [e.pp, e.n] : [];
       if (a != null) {
         const T = b - a, hi = e.level ? e.n - e.p : T - (e.n - e.p);
-        out.push(`Period  ${this.span(T)}` + (this.rate ? `  ·  ${fmtHz(this.rate / T)}` : ''), `Duty  ${(100 * hi / T).toFixed(1)} %`);
+        out.push(t('Period  {time}', {time: this.span(T)}) + (this.rate ? `  ·  ${fmtHz(this.rate / T)}` : ''), t('Duty  {n} %', {n: (100 * hi / T).toFixed(1)}));
       }
     }
     this.showTip(x, y, out.join('\n'));
   }
   showTip(x, y, text) {
-    const t = this.tip;
-    t.textContent = text; t.hidden = false;
-    t.style.left = clamp(x + 14, 0, Math.max(0, this.w - t.offsetWidth - 4)) + 'px';
-    t.style.top = (y + 20 + t.offsetHeight > this.h ? y - t.offsetHeight - 10 : y + 20) + 'px';
+    const el = this.tip;
+    el.textContent = text; el.hidden = false;
+    el.style.left = clamp(x + 14, 0, Math.max(0, this.w - el.offsetWidth - 4)) + 'px';
+    el.style.top = (y + 20 + el.offsetHeight > this.h ? y - el.offsetHeight - 10 : y + 20) + 'px';
   }
   click(x, y) {
     const hit = this.annAt(x, y);

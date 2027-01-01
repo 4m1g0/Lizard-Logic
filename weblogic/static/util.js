@@ -1,4 +1,5 @@
 // Small helpers shared by the whole page.
+import {t, tr} from './i18n.js';
 export const $ = id => document.getElementById(id);
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -20,27 +21,27 @@ export function h(tag, props, ...kids) {
 export async function cmd(op, args) {
   const r = await fetch('api/cmd', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({op, ...args})});
   const d = await r.json().catch(() => ({error: `Error ${r.status}`}));
-  if (!r.ok) throw new Error(d.error || `Error ${r.status}`);
+  if (!r.ok) throw new Error(tr(d.error) || `Error ${r.status}`);
   return d;
 }
 export const act = (op, args) => cmd(op, args).catch(e => { toast(e.message); return null; });
 
 export function toast(text, ok) {
-  const t = h('div', {class: 'toast' + (ok ? ' ok' : '')}, h('span', {class: 'grow'}, text), h('button', {onclick: () => t.remove(), 'aria-label': 'Close'}, '✕'));
-  $('toasts').append(t);
-  setTimeout(() => t.remove(), ok ? 3500 : 9000);
+  const e = h('div', {class: 'toast' + (ok ? ' ok' : '')}, h('span', {class: 'grow'}, text), h('button', {onclick: () => e.remove(), 'aria-label': t('Close')}, '✕'));
+  $('toasts').append(e);
+  setTimeout(() => e.remove(), ok ? 3500 : 9000);
 }
 
 const UNITS = [[1, 's'], [1e-3, 'ms'], [1e-6, 'µs'], [1e-9, 'ns']];
 const trim = s => s.includes('.') ? s.replace(/\.?0+$/, '') : s;
 /** A duration in seconds; res is the smallest difference worth showing. */
-export function fmtT(t, res) {
-  if (!isFinite(t)) return '—';
-  const a = Math.abs(t);
+export function fmtT(s, res) {
+  if (!isFinite(s)) return '—';
+  const a = Math.abs(s);
   if (a === 0) return '0 s';
   const [u, n] = UNITS.find(x => a >= x[0] * 0.9999999) || UNITS[3];
   const d = res ? clamp(Math.ceil(-Math.log10(res / u) - 1e-9), 0, 9) : clamp(3 - Math.floor(Math.log10(a / u)), 0, 6);
-  return trim((t / u).toFixed(d)) + ' ' + n;
+  return trim((s / u).toFixed(d)) + ' ' + n;
 }
 export function fmtHz(f) {
   if (f == null || !isFinite(f)) return '—';
@@ -53,13 +54,13 @@ export function fmtSize(b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b 
 /** "10 ms", "2 s", "5M" (samples), "until stopped" → samples (0 = until stopped), or null if it is not understood. */
 export function parseLength(s, rate) {
   s = s.trim().toLowerCase().replace(',', '.');
-  if (!s || /^(until|∞|0$|unlim|cont)/.test(s)) return 0;
+  if (!s || /^(until|hasta|停止|∞|0$|unlim|cont)/.test(s)) return 0;                // “until stopped” in the three languages
   const m = /^([\d.]+)\s*(ns|us|µs|ms|s|sec|min|m|h|k|g)?\s*(samples|sa|s)?$/.exec(s);
   if (!m || !(+m[1] > 0)) return null;
   const time = {ns: 1e-9, us: 1e-6, 'µs': 1e-6, ms: 1e-3, s: 1, sec: 1, min: 60, h: 3600}[m[2]];
   return Math.max(1, Math.round(+m[1] * (time ? time * rate : {k: 1e3, m: 1e6, g: 1e9}[m[2]] || 1)));
 }
-export const fmtLength = (n, rate) => !n ? 'until stopped' : n / rate >= 60 && n % (60 * rate) === 0 ? n / rate / 60 + ' min' : fmtT(n / rate);
+export const fmtLength = (n, rate) => !n ? t('until stopped') : n / rate >= 60 && n % (60 * rate) === 0 ? n / rate / 60 + ' min' : fmtT(n / rate);
 
 // ---- menus
 let open = null;
@@ -91,7 +92,7 @@ export function dialog(...kids) {
 
 // ---- trigger drawings
 const PATHS = {'': 'M5 8h8', r: 'M3 13h6V3h6', f: 'M3 3h6v10h6', e: 'M3 13h3V3h6v10h3', 1: 'M4 3h10M9 6v7', 0: 'M4 13h10M9 3v7'};
-export const TRIG = [['', 'No condition'], ['r', 'Rising edge'], ['f', 'Falling edge'], ['e', 'Any edge'], ['1', 'High level'], ['0', 'Low level']];
+export const TRIG = [['', t('No condition')], ['r', t('Rising edge')], ['f', t('Falling edge')], ['e', t('Any edge')], ['1', t('High level')], ['0', t('Low level')]];
 export function trigIcon(k) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('viewBox', '0 0 18 16'); s.setAttribute('width', 18); s.setAttribute('height', 16);

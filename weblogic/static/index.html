@@ -10,58 +10,58 @@
 <body>
 <header class="bar">
   <div class="brand"><img src="static/logo.svg" alt="" width="26" height="26"><span>Lizard Logic</span></div>
-  <nav id="tabs" class="tabs" aria-label="Captures"></nav>
-  <button id="newTab" class="icon" title="New tab" aria-label="New tab">＋</button>
+  <nav id="tabs" class="tabs" aria-label="Captures" data-i18n-label="Captures"></nav>
+  <button id="newTab" class="icon" title="New tab" aria-label="New tab" data-i18n-title="New tab" data-i18n-label="New tab">＋</button>
   <div class="grow"></div>
-  <button id="robot" class="icon" title="AI assistants (MCP)" aria-label="AI assistants">🤖</button>
-  <button id="help" class="icon" title="Keyboard and mouse (?)" aria-label="Help">?</button>
+  <button id="robot" class="icon" title="AI assistants (MCP)" aria-label="AI assistants" data-i18n-title="AI assistants (MCP)" data-i18n-label="AI assistants">🤖</button>
+  <button id="help" class="icon" title="Keyboard and mouse (?)" aria-label="Help" data-i18n-title="Keyboard and mouse (?)" data-i18n-label="Help">?</button>
 </header>
-<div class="tool" role="toolbar" aria-label="Capture, files, understanding and view">
-  <div class="grp capture" role="group" aria-label="Capture"><span class="gt" aria-hidden="true">Capture</span><span id="about" class="about" title="Time and disk space of the capture that is set"></span>
-    <button id="run" class="btn run" title="Start or stop (Space)">Run</button>
-    <button id="loop" class="btn" title="Capture again and again: with a trigger, each event replaces the one before" aria-pressed="false">↻ Repeat</button>
-    <label>Analyzer <select id="device"></select></label>
-    <label>Rate <select id="rate" title="How many times a second the signals are looked at. At least 4 samples per bit; 10 or more to measure times"></select></label>
-    <label>Length <input id="length" size="9" list="lengths" spellcheck="false" autocomplete="off"></label>
-    <datalist id="lengths"><option value="1 ms" label="a quick look"><option value="10 ms" label="a quick look"><option value="100 ms" label="normal"><option value="500 ms" label="normal"><option value="1 s" label="normal"><option value="5 s" label="long recording"><option value="10 s" label="long recording"><option value="30 s" label="long recording"><option value="1 min" label="long recording"><option value="until stopped" label="until you press Stop"></datalist>
-    <button id="trigger" class="btn trigb" aria-haspopup="dialog">Start when…</button>
-    <label id="preBox" title="Part of the capture that is before the trigger">Before <input id="pre" type="number" min="0" max="100" step="5" class="num"> %</label>
+<div class="tool" role="toolbar" aria-label="Capture, files, understanding and view" data-i18n-label="Capture, files, understanding and view">
+  <div class="grp capture" role="group" aria-label="Capture" data-i18n-label="Capture"><span class="gt" aria-hidden="true" data-i18n="Capture">Capture</span><span id="about" class="about" title="Time and disk space of the capture that is set" data-i18n-title="Time and disk space of the capture that is set"></span>
+    <button id="run" class="btn run" title="Start or stop (Space)" data-i18n-title="Start or stop (Space)" data-i18n="Run">Run</button>
+    <button id="loop" class="btn" title="Capture again and again: with a trigger, each event replaces the one before" aria-pressed="false" data-i18n-title="Capture again and again: with a trigger, each event replaces the one before" data-i18n="↻ Repeat">↻ Repeat</button>
+    <label><span data-i18n="Analyzer">Analyzer</span> <select id="device"></select></label>
+    <label><span data-i18n="Rate">Rate</span> <select id="rate" title="How many times a second the signals are looked at. At least 4 samples per bit; 10 or more to measure times" data-i18n-title="How many times a second the signals are looked at. At least 4 samples per bit; 10 or more to measure times"></select></label>
+    <label><span data-i18n="Length">Length</span> <input id="length" size="9" list="lengths" spellcheck="false" autocomplete="off"></label>
+    <datalist id="lengths"><option value="1 ms" label="a quick look" data-i18n-option="a quick look"><option value="10 ms" label="a quick look" data-i18n-option="a quick look"><option value="100 ms" label="normal" data-i18n-option="normal"><option value="500 ms" label="normal" data-i18n-option="normal"><option value="1 s" label="normal" data-i18n-option="normal"><option value="5 s" label="long recording" data-i18n-option="long recording"><option value="10 s" label="long recording" data-i18n-option="long recording"><option value="30 s" label="long recording" data-i18n-option="long recording"><option value="1 min" label="long recording" data-i18n-option="long recording"><option value="until stopped" label="until you press Stop" data-i18n-option="until you press Stop" data-i18n-value="until stopped"></datalist>
+    <button id="trigger" class="btn trigb" aria-haspopup="dialog" data-i18n="Start when…">Start when…</button>
+    <label id="preBox" title="Part of the capture that is before the trigger" data-i18n-title="Part of the capture that is before the trigger"><span data-i18n="Before">Before</span> <input id="pre" type="number" min="0" max="100" step="5" class="num"> %</label>
   </div>
   <div class="rest">
-  <div class="grp" role="group" aria-label="File"><span class="gt" aria-hidden="true">File</span>
-    <button id="open" class="btn" title="Open .sr, .vcd, .csv or raw samples (Ctrl+O); you can also drop a file on the page">Open</button>
-    <button id="save" class="btn" title="Save or export (Ctrl+S)">Save ▾</button>
+  <div class="grp" role="group" aria-label="File" data-i18n-label="File"><span class="gt" aria-hidden="true" data-i18n="File">File</span>
+    <button id="open" class="btn" title="Open .sr, .vcd, .csv or raw samples (Ctrl+O); you can also drop a file on the page" data-i18n-title="Open .sr, .vcd, .csv or raw samples (Ctrl+O); you can also drop a file on the page" data-i18n="Open">Open</button>
+    <button id="save" class="btn" title="Save or export (Ctrl+S)" data-i18n-title="Save or export (Ctrl+S)" data-i18n="Save ▾">Save ▾</button>
   </div>
-  <div class="grp" role="group" aria-label="Understand"><span class="gt" aria-hidden="true">Understand</span>
-    <button id="detect" class="btn pri" title="Find out which protocols there are (A)">What is this?</button>
-    <button id="addDec" class="btn" title="Add a protocol decoder (D): turns a signal into what it says">＋ Decoder</button>
+  <div class="grp" role="group" aria-label="Understand" data-i18n-label="Understand"><span class="gt" aria-hidden="true" data-i18n="Understand">Understand</span>
+    <button id="detect" class="btn pri" title="Find out which protocols there are (A)" data-i18n-title="Find out which protocols there are (A)" data-i18n="What is this?">What is this?</button>
+    <button id="addDec" class="btn" title="Add a protocol decoder (D): turns a signal into what it says" data-i18n-title="Add a protocol decoder (D): turns a signal into what it says" data-i18n="＋ Decoder">＋ Decoder</button>
   </div>
-  <div class="grp view" role="group" aria-label="View"><span class="gt" aria-hidden="true">View</span>
+  <div class="grp view" role="group" aria-label="View" data-i18n-label="View"><span class="gt" aria-hidden="true" data-i18n="View">View</span>
     <button id="hideIdle" class="btn" hidden></button>
     <span id="chHidden"></span>
-    <button id="cursors" class="btn" title="Measure between two cursors (C), or Shift + drag" aria-pressed="false">Cursors</button>
-    <button id="zoomOut" class="btn sq" title="Zoom out (−)" aria-label="Zoom out">−</button>
-    <button id="zoomIn" class="btn sq" title="Zoom in (+)" aria-label="Zoom in">＋</button>
-    <button id="fit" class="btn" title="See the whole capture (F)">Fit</button>
-    <button id="side" class="btn" title="Show or hide the panel" aria-pressed="true">Panel</button>
+    <button id="cursors" class="btn" title="Measure between two cursors (C), or Shift + drag" aria-pressed="false" data-i18n-title="Measure between two cursors (C), or Shift + drag" data-i18n="Cursors">Cursors</button>
+    <button id="zoomOut" class="btn sq" title="Zoom out (−)" aria-label="Zoom out" data-i18n-title="Zoom out (−)" data-i18n-label="Zoom out">−</button>
+    <button id="zoomIn" class="btn sq" title="Zoom in (+)" aria-label="Zoom in" data-i18n-title="Zoom in (+)" data-i18n-label="Zoom in">＋</button>
+    <button id="fit" class="btn" title="See the whole capture (F)" data-i18n-title="See the whole capture (F)" data-i18n="Fit">Fit</button>
+    <button id="side" class="btn" title="Show or hide the panel" aria-pressed="true" data-i18n-title="Show or hide the panel" data-i18n="Panel">Panel</button>
   </div>
   </div>
   <input id="file" type="file" hidden accept=".sr,.vcd,.csv,.bin,.raw">
 </div>
 <div id="note" class="note" role="status" hidden></div>
-<div id="ask" class="ask" role="region" aria-label="What is this capture?" hidden></div>
+<div id="ask" class="ask" role="region" aria-label="What is this capture?" hidden data-i18n-label="What is this capture?"></div>
 <main>
   <div id="labels" class="labels"></div>
-  <div id="stage" class="stage"><canvas id="cv" tabindex="0" aria-label="Signals"></canvas><div id="tip" class="tip" hidden></div><div id="blank" class="blank" hidden></div><div id="guide" class="guide" role="region" aria-label="Getting started" hidden></div><button id="lost" class="btn pri lost" hidden></button></div>
+  <div id="stage" class="stage"><canvas id="cv" tabindex="0" aria-label="Signals" data-i18n-label="Signals"></canvas><div id="tip" class="tip" hidden></div><div id="blank" class="blank" hidden></div><div id="guide" class="guide" role="region" aria-label="Getting started" hidden data-i18n-label="Getting started"></div><button id="lost" class="btn pri lost" hidden></button></div>
   <aside id="panel" class="panel">
     <div class="grip" id="grip"></div>
-    <nav class="ptabs" role="tablist"><button data-t="dec">Decoders</button><button data-t="table">Decoded</button><button data-t="bytes">Bytes</button><button data-t="meas">Measure</button><button data-t="cmp">Compare</button><button id="pclose" class="icon" title="Close the panel" aria-label="Close the panel">✕</button></nav>
+    <nav class="ptabs" role="tablist"><button data-t="dec" data-i18n="Decoders">Decoders</button><button data-t="table" data-i18n="Decoded">Decoded</button><button data-t="bytes" data-i18n="Bytes">Bytes</button><button data-t="meas" data-i18n="Measure">Measure</button><button data-t="cmp" data-i18n="Compare">Compare</button><button id="pclose" class="icon" title="Close the panel" aria-label="Close the panel" data-i18n-title="Close the panel" data-i18n-label="Close the panel">✕</button></nav>
     <div id="pbody" class="pbody"></div>
   </aside>
 </main>
 <footer id="status" class="status"><span id="stCap"></span><span class="grow"></span><span id="stPos"></span><span id="stZoom"></span></footer>
 <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
-<div id="offline" class="offline" hidden>The connection to Lizard Logic was lost. Trying again…</div>
+<div id="offline" class="offline" hidden data-i18n="The connection to Lizard Logic was lost. Trying again…">The connection to Lizard Logic was lost. Trying again…</div>
 <script type="module" src="static/app.js"></script>
 </body>
 </html>
